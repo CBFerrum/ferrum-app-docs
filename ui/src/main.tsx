@@ -5,10 +5,11 @@
 
 import { useEffect } from "react";
 import { Link, Outlet, useRouteError } from "react-router";
-import { shell, t } from "@ferrum/client";
+import { routeBase, shell, t } from "@ferrum/client";
 import { ListSkeleton, StatePanel } from "@ferrum/kit";
 import { mountApp } from "@ferrum/records/frame";
 import { DocsPage, NewDocument } from "./Docs";
+import { keepToTheLease } from "./kept";
 import "./styles.css";
 
 function Frame() {
@@ -28,6 +29,14 @@ function NotFound() {
   return (
     <StatePanel kind="empty" title={t("Page not found")} action={<Link to="/">{t("Go to Docs")}</Link>} />
   );
+}
+
+keepToTheLease();
+
+// Docs' home and the documents a person keeps on their device open without a connection under this app's own worker; one
+// that cannot register (a private window, an old browser) leaves it working online.
+if ("serviceWorker" in navigator) {
+  void navigator.serviceWorker.register(`${routeBase("docs")}sw.js`, { scope: routeBase("docs") }).catch(() => {});
 }
 
 mountApp({

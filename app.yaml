@@ -27,6 +27,8 @@ contributes:
       description: Documents people write together
       icon: file-text
       color: "#2f5bea"
+      # Documents a person keeps on their device open without a connection, so Docs may be installed on a phone.
+      installable: true
       roles: [Docs User, Docs Manager]
   shell.create:
     - {id: document, label: Document, path: docs/new}

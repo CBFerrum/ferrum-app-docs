@@ -387,3 +387,16 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+.docs-kept-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.docs-kept-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

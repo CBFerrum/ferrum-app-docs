@@ -14,6 +14,7 @@ import { can, useMe, useMetaIndex, usePeople } from "@ferrum/records";
 import { CHANGES, type DocItem, OWNERS, SORTS, VIEWS, carriesFiles, changedFrom, isDocument, isFolder, narrow, ordered, ownerName, pick } from "./docslist";
 import { allows, docTitle, snippetParts } from "./livedocs";
 import { LoadFailed } from "./states";
+import { OnThisDevice } from "./OnThisDevice";
 import { presenceLabel, useFilesPresence } from "./presence";
 import "./docs.css";
 
@@ -290,6 +291,8 @@ export function DocsPage() {
           </a>
         )}
       </div>
+
+      <OnThisDevice />
 
       <section aria-labelledby={`${id}-start`}>
         <h2 id={`${id}-start`} className="docs-heading">

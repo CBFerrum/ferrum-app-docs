@@ -592,5 +592,18 @@
   "“{name}” was not imported. {e}": "لم يُستورد «{name}». {e}",
   "■ Squares": "■ مربعات",
   "○ Open circles": "○ دوائر مفرغة",
-  "● Filled circles": "● دوائر ممتلئة"
+  "● Filled circles": "● دوائر ممتلئة",
+  "Opened from this device: reconnecting…": "فُتح من هذا الجهاز: جارٍ إعادة الاتصال…",
+  "This document needs a connection": "يحتاج هذا المستند إلى اتصال",
+  "Documents you keep on this device open without one. Open it once with a connection and choose Keep on this device.": "المستندات التي تحتفظ بها على هذا الجهاز تُفتح بدونه. افتحه مرة واحدة مع اتصال ثم اختر «الاحتفاظ على هذا الجهاز».",
+  "This document is no longer kept on this device": "لم يعد هذا المستند محفوظًا على هذا الجهاز",
+  "This document opens on this device without a connection": "يُفتح هذا المستند على هذا الجهاز بدون اتصال",
+  "This device keeps up to {n} documents. Let one go first.": "يحتفظ هذا الجهاز بما يصل إلى {n} مستندًا. أزل أحدها أولًا.",
+  "Keep on this device": "الاحتفاظ على هذا الجهاز",
+  "Open this document without a connection, on this device only": "افتح هذا المستند بدون اتصال، على هذا الجهاز فقط",
+  "On this device": "على هذا الجهاز",
+  "{n} of {max}": "{n} من {max}",
+  "These open without a connection. They are forgotten when you sign out.": "تُفتح هذه بدون اتصال. تُمحى عند تسجيل الخروج.",
+  "Let go of {title} on this device": "إزالة {title} من هذا الجهاز",
+  "Let go": "إزالة"
 }

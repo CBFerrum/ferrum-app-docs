@@ -592,5 +592,18 @@
   "“{name}” was not imported. {e}": "“{name}” आयात नहीं हुई। {e}",
   "■ Squares": "■ वर्ग",
   "○ Open circles": "○ खाली वृत्त",
-  "● Filled circles": "● भरे वृत्त"
+  "● Filled circles": "● भरे वृत्त",
+  "Opened from this device: reconnecting…": "इस डिवाइस से खोला गया: फिर से जुड़ रहे हैं…",
+  "This document needs a connection": "इस दस्तावेज़ के लिए कनेक्शन चाहिए",
+  "Documents you keep on this device open without one. Open it once with a connection and choose Keep on this device.": "जो दस्तावेज़ आप इस डिवाइस पर रखते हैं वे बिना कनेक्शन के खुलते हैं। इसे एक बार कनेक्शन के साथ खोलें और «इस डिवाइस पर रखें» चुनें।",
+  "This document is no longer kept on this device": "यह दस्तावेज़ अब इस डिवाइस पर नहीं रखा गया है",
+  "This document opens on this device without a connection": "यह दस्तावेज़ इस डिवाइस पर बिना कनेक्शन के खुलेगा",
+  "This device keeps up to {n} documents. Let one go first.": "यह डिवाइस {n} दस्तावेज़ तक रखता है। पहले किसी एक को हटाएँ।",
+  "Keep on this device": "इस डिवाइस पर रखें",
+  "Open this document without a connection, on this device only": "इस दस्तावेज़ को बिना कनेक्शन के खोलें, केवल इसी डिवाइस पर",
+  "On this device": "इस डिवाइस पर",
+  "{n} of {max}": "{n} / {max}",
+  "These open without a connection. They are forgotten when you sign out.": "ये बिना कनेक्शन के खुलते हैं। साइन आउट करने पर ये हटा दिए जाते हैं।",
+  "Let go of {title} on this device": "इस डिवाइस से {title} हटाएँ",
+  "Let go": "हटाएँ"
 }
