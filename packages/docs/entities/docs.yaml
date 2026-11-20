@@ -18,8 +18,10 @@
     - name: create_document
       label: New Document
       permission: read
-      # It changes nothing about the template: no lock on it, so many people start from one at once.
-      read_only: true
+      contract:
+        effect: transactional_action
+        returns: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}}}
+        completion: "A new document with the template's content is in the folder named, or in the caller's top folder"
       params:
         - {name: title, label: Title, description: "The template's name when empty; a taken name gets a number"}
         - {name: folder, label: Folder, description: "A Drive folder's id (Edit access); your top folder by default"}

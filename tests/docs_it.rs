@@ -41,6 +41,7 @@ fn uid(v: &Value) -> Uuid {
     v["id"].as_str().unwrap_or_else(|| panic!("no id in {v}")).parse().unwrap()
 }
 
+#[derive(Clone)]
 struct T {
     k: Arc<Kernel>,
     tenant: Uuid,
@@ -102,7 +103,9 @@ async fn scenario() {
     let mut hooks = HookRegistry::default();
     ferrum_domain::register(&mut hooks);
     hooks.app("drive", &[], ferrum_app_drive::register);
-    ferrum_app_docs::register(&mut hooks);
+    let docs_packages: Vec<String> = ferrum_app_docs::packages().unwrap().iter().map(|p| p.name().to_string()).collect();
+    hooks.app("docs", &docs_packages, ferrum_app_docs::register);
+    hooks.own("docs", &docs_packages);
     let k = Kernel::boot(db, catalog, hooks, KernelSettings::default(), None).await.expect("boot");
     k.set_file_store(Arc::new(MemStore::default()));
     ferrum_domain::maintenance(&k).await.expect("partitions");
@@ -179,6 +182,99 @@ async fn scenario() {
     k.update(&carol, "DocsTemplate", from_doc, off, None).await.unwrap();
     let e = k.run_action(&bob, "DocsTemplate", from_doc, "create_document", json!({})).await.unwrap_err();
     assert!(e.to_string().contains("no longer in use"), "{e}");
+
+    // ── Docs reaches Drive through the gate (each check is named, so a failure says which) ──
+    let mut failed = Vec::new();
+    named(&mut failed, "docs_calls_drive_through_the_gate", docs_calls_drive_through_the_gate(t.clone(), alice.clone(), notes)).await;
+    named(&mut failed, "a_refused_template_leaves_nothing_of_its_read", a_refused_template_leaves_nothing_of_its_read(t.clone(), carol.clone(), standup)).await;
+    named(&mut failed, "a_first_document_makes_the_persons_space_once", a_first_document_makes_the_persons_space_once(t.clone(), notes)).await;
+    named(&mut failed, "two_first_documents_at_once_make_one_space", two_first_documents_at_once_make_one_space(t.clone(), notes)).await;
+    named(&mut failed, "create_document_is_offered_as_an_action", create_document_is_offered_as_an_action(t.clone(), alice.clone())).await;
+    assert!(failed.is_empty(), "checks that failed: {failed:?}");
+}
+
+/// Runs one check of the scenario; a panic is reported by its name and the others still run.
+async fn named(failed: &mut Vec<&'static str>, name: &'static str, check: impl std::future::Future<Output = ()> + Send + 'static) {
+    if tokio::spawn(check).await.is_err() {
+        failed.push(name);
+    }
+}
+
+/// The calls Docs made of Drive are receipts named as Docs'.
+async fn docs_calls_drive_through_the_gate(t: T, alice: Ctx, notes: Uuid) {
+    t.k.run_action(&alice, "DocsTemplate", notes, "create_document", json!({"title": "Through the gate"})).await.unwrap();
+    let by_docs: i64 =
+        sqlx::query_scalar("select count(*) from logic_effect where tenant_id = $1 and capability = 'drive.drive_space.create_document' and caller = 'docs'")
+            .bind(t.tenant)
+            .fetch_one(&t.k.db.pool)
+            .await
+            .unwrap();
+    assert!(by_docs >= 1, "no receipt of Drive's create_document names Docs as its caller");
+}
+
+/// How many times the document was read (Drive logs each read of a document as a download).
+async fn downloads(t: &T, file: Uuid) -> usize {
+    let q = ListQuery { filters: vec![Filter::eq("action", "Download"), Filter::eq("file", file.to_string())], ..Default::default() };
+    t.k.list(&t.admin, "DriveActivity", &q).await.unwrap().rows.len()
+}
+
+/// A template refused after its source was read leaves nothing of that read: it was one transaction.
+async fn a_refused_template_leaves_nothing_of_its_read(t: T, carol: Ctx, standup: Uuid) {
+    let before = downloads(&t, standup).await;
+    // "Standup" is taken: the template is refused after its source has been read.
+    let e = t.k.insert(&carol, "DocsTemplate", obj(json!({"name": "Standup", "source_document": standup.to_string()}))).await.unwrap_err();
+    assert!(!matches!(e, Error::Forbidden(_)), "refused for the wrong reason: {e:?}");
+    assert_eq!(downloads(&t, standup).await, before, "the read of the source stayed although the template was refused");
+}
+
+async fn spaces_of(t: &T, email: &str) -> usize {
+    let q = ListQuery { filters: vec![Filter::eq("owner", email)], ..Default::default() };
+    t.k.list(&t.admin, "DriveSpace", &q).await.unwrap().rows.len()
+}
+
+/// A person with no space yet gets one, once, however many documents they start.
+async fn a_first_document_makes_the_persons_space_once(t: T, notes: Uuid) {
+    let erin = t.person("erin@acme.test", &["Docs User"]).await;
+    assert_eq!(spaces_of(&t, "erin@acme.test").await, 0);
+    let first = t.k.run_action(&erin, "DocsTemplate", notes, "create_document", json!({})).await.unwrap();
+    let second = t.k.run_action(&erin, "DocsTemplate", notes, "create_document", json!({})).await.unwrap();
+    assert_eq!((first["name"].as_str(), second["name"].as_str()), (Some("Meeting notes.fdoc"), Some("Meeting notes (2).fdoc")));
+    assert_eq!(spaces_of(&t, "erin@acme.test").await, 1);
+}
+
+/// The other request makes the space first (held open until this one is seen blocked on it): this one uses it.
+async fn two_first_documents_at_once_make_one_space(t: T, notes: Uuid) {
+    let frank = t.person("frank@acme.test", &["Docs User"]).await;
+    let mut first = t.k.db.tenant_tx(t.tenant).await.unwrap();
+    t.k.insert_tx(&frank, &mut first, "DriveSpace", obj(json!({}))).await.unwrap();
+    let run = tokio::spawn({
+        let (k, frank) = (t.k.clone(), frank.clone());
+        async move { k.run_action(&frank, "DocsTemplate", notes, "create_document", json!({})).await }
+    });
+    let mut waited = 0;
+    loop {
+        let blocked: i64 =
+            sqlx::query_scalar("select count(*) from pg_stat_activity where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0")
+                .fetch_one(&t.k.db.pool)
+                .await
+                .unwrap();
+        if blocked > 0 {
+            break;
+        }
+        waited += 1;
+        assert!(waited < 600, "the second request never waited on the first one's space");
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    first.commit().await.unwrap();
+    let made = run.await.unwrap().expect("the second request uses the space the first made");
+    assert_eq!(made["name"], "Meeting notes.fdoc");
+    assert_eq!(spaces_of(&t, "frank@acme.test").await, 1);
+}
+
+/// It makes a document, so the catalog offers it as an action and not as a query.
+async fn create_document_is_offered_as_an_action(t: T, alice: Ctx) {
+    let cap = t.k.capability(&alice, "docs.docs_template.create_document").expect("offered");
+    assert_eq!(serde_json::to_value(cap.effect).unwrap(), json!("transactional_action"));
 }
 
 /// What opens the test's vault: the database password of `url`, with Argon2id kept cheap for tests.

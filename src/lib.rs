@@ -10,6 +10,7 @@
 //! actions people and agents use on them (`create_document`, `read_document`,
 //! `append_to_document` on their Drive Space). See `packages/docs/README.md`.
 
+mod keys;
 mod templates;
 
 use ferrum_domain::reports::ReportSource;
@@ -28,7 +29,9 @@ pub fn packages() -> std::result::Result<Vec<ferrum_meta::Package>, ferrum_meta:
 }
 
 /// Registers this app's document hooks.
+/// Call it inside the platform's registration of the app, `hooks.app("docs", …)`: Docs takes its own vault handle there.
 pub fn register(hooks: &mut HookRegistry) {
+    keys::remember(hooks.vault());
     hooks.register("DocsTemplate", Arc::new(templates::TemplateHook));
 }
 
@@ -53,7 +56,7 @@ mod tests {
         all.extend(packages().expect("docs packages"));
         let catalog = ferrum_meta::Catalog::from_packages(all).expect("catalog");
         assert!(catalog.package("docs").is_some());
-        assert!(MANIFEST.contains("packages: [docs]") && MANIFEST.contains("drive: \">=0.7\""));
+        assert!(MANIFEST.contains("packages: [docs]") && MANIFEST.contains("drive: \">=0.20.1\""));
     }
 
     #[test]

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.1
+
+Needs Drive 0.20.1 or later (a call through the platform's gate is the person's own there).
+
+- **Docs reaches Drive through the gate.** Templates find or make the person's space, read a source document and make the new document by four of Drive's declared operations (`list`, `create`, `read_document`, `create_document` on a Drive Space), called as Docs for the person in the template's own transaction: the install screen lists them as what Docs uses, an upgrade of Drive is checked against them, and a template refused after its source was read leaves nothing of that read. Before, Docs called Drive's own handler and ran its actions in transactions of their own.
+- **New Document is offered as what it is.** `create_document` on a template was declared as a query although it makes a document; it now says it changes something, with its result and what done means, so agents and the catalog show it as an action. Starting a document from a template locks that template for the length of one insert.
+
+No database or interface change.
+
 ## 0.9.0
 
 Needs Ferrum 0.4.0 (apps' upkeep runs one workspace at a time, on whichever replica is free).
