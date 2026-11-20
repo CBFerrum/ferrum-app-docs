@@ -24,6 +24,7 @@ import { usePeople } from "@ferrum/records";
 import { type Range, compare } from "./compare";
 import { type ItemInfo, allows, docTitle } from "./livedocs";
 import { documentExtensions } from "./schema";
+import { type DocStyle, readStyles, useDocStyles } from "./styles";
 import { viewPlugins } from "./pages";
 import { type Version, type Which, chosen, fileSize, parseAgainst, restoreRequest, sideName, sides, summary } from "./versions";
 import { LoadFailed } from "./states";
@@ -36,16 +37,19 @@ function useText(file: string, which: Which | null) {
     queryKey: ["docs", "version-text", file, which],
     enabled: which !== null && which !== "start",
     staleTime: which === "current" ? 0 : Infinity,
-    queryFn: async ({ signal }): Promise<unknown> => {
+    queryFn: async ({ signal }): Promise<{ json: unknown; styles: DocStyle[] }> => {
       const path = `/api/app/drive/files/${encodeURIComponent(file)}/content${typeof which === "number" ? `?version=${which}` : ""}`;
       const bytes = new Uint8Array(await (await fetchBlob(path, signal)).arrayBuffer());
       const shared = new Y.Doc();
       // A document nobody has typed in yet is an empty file.
       if (bytes.length) Y.applyUpdate(shared, bytes);
-      return yDocToProsemirrorJSON(shared, "default");
+      // The version's own text and its own named styles: each page of the history draws with its own.
+      return { json: yDocToProsemirrorJSON(shared, "default") as unknown, styles: readStyles(shared) };
     },
   });
 }
+
+const NO_STYLES: DocStyle[] = [];
 
 /** No places to mark (one array, so a page is not drawn again for want of a new one). */
 const NONE: Range[] = [];
@@ -56,8 +60,11 @@ function asDoc(schema: Schema, json: unknown): PMNode {
 }
 
 /** A page of a version, read only, with the words that differ marked. */
-function Page({ doc, marks, kind, at, label }: { doc: PMNode; marks: Range[]; kind: "removed" | "added"; at: number | null; label: string }) {
+let pages = 0;
+function Page({ doc, styles, marks, kind, at, label }: { doc: PMNode; styles: DocStyle[]; marks: Range[]; kind: "removed" | "added"; at: number | null; label: string }) {
   const host = useRef<HTMLDivElement>(null);
+  const [scope] = useState(() => `doc-vp-${++pages}`);
+  useDocStyles(null, `.${scope}`, styles);
   const view = useRef<EditorView | null>(null);
   useEffect(() => {
     const el = host.current;
@@ -89,7 +96,7 @@ function Page({ doc, marks, kind, at, label }: { doc: PMNode; marks: Range[]; ki
       // A place that is not in the page: it stays where it is.
     }
   }, [at, doc, marks]);
-  return <div className="doc-version-page" ref={host} tabIndex={0} role="region" aria-label={label} />;
+  return <div className={`doc-version-page ${scope}`} ref={host} tabIndex={0} role="region" aria-label={label} />;
 }
 
 export function HistoryPage() {
@@ -124,13 +131,13 @@ export function HistoryPage() {
   const olderText = useText(file, pair?.older ?? null);
   const newerText = useText(file, pair?.newer ?? null);
   const schema = useMemo(() => getSchema(documentExtensions(file)), [file]);
-  const read = (w: Which | undefined, q: typeof olderText): { doc?: PMNode; error?: unknown; loading: boolean } => {
+  const read = (w: Which | undefined, q: typeof olderText): { doc?: PMNode; styles?: DocStyle[]; error?: unknown; loading: boolean } => {
     if (w === undefined) return { loading: true };
-    if (w === "start") return { doc: asDoc(schema, { type: "doc", content: [] }), loading: false };
+    if (w === "start") return { doc: asDoc(schema, { type: "doc", content: [] }), styles: NO_STYLES, loading: false };
     if (q.error) return { error: q.error, loading: false };
     if (!q.data) return { loading: true };
     try {
-      return { doc: asDoc(schema, q.data), loading: false };
+      return { doc: asDoc(schema, q.data.json), styles: q.data.styles, loading: false };
     } catch {
       return { error: new Error(t("It uses something this page cannot show.")), loading: false };
     }
@@ -342,7 +349,7 @@ export function HistoryPage() {
                         </span>
                       )}
                     </h2>
-                    {text.doc ? <Page doc={text.doc} marks={(kind === "removed" ? diff?.removed : diff?.added) ?? NONE} kind={kind} at={at ?? null} label={pageLabel(w)} /> : <Spinner label={t("Loading {value}", { value: sideName(w).toLowerCase() })} />}
+                    {text.doc ? <Page doc={text.doc} styles={text.styles ?? NO_STYLES} marks={(kind === "removed" ? diff?.removed : diff?.added) ?? NONE} kind={kind} at={at ?? null} label={pageLabel(w)} /> : <Spinner label={t("Loading {value}", { value: sideName(w).toLowerCase() })} />}
                   </div>
                 ))}
               </div>

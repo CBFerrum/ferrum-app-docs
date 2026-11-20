@@ -17,12 +17,14 @@
 //      borders. A format 2 client would show such a document without its suggestions' meaning (a proposed
 //      paragraph as a real one), so it must not draw it. A document is raised to 3 only when it uses one of
 //      these; format 2 features alone still raise it to 2.
+//   4  Docs 0.11: named styles (the `styles` map beside `page`, and `styleId` on paragraphs and headings). A format 3
+//      client would draw a styled paragraph as plain text, so it must not draw the document.
 
 import type { Node as PMNode, Schema } from "@tiptap/pm/model";
 import * as Y from "yjs";
 import { pageMap } from "./page";
 
-export const FORMAT = 3;
+export const FORMAT = 4;
 
 export const readFormat = (doc: Y.Doc): number => {
   const v = pageMap(doc).get("format");
@@ -64,14 +66,17 @@ const MARKS = new Set(["textStyle", "subscript", "superscript"]);
 const NODES3 = new Set(["dateChip"]);
 const ATTRS3 = ["split", "join", "formatted", "continues", "verticalAlign", "borders"];
 
-/** The format the text needs: 3 for wave 3's features, 2 for wave 2's, else 1. */
+/** The format the text needs: 4 for named styles, 3 for wave 3's features, 2 for wave 2's, else 1. */
 export function formatOf(doc: PMNode): number {
   let n = 1;
   doc.descendants((node) => {
-    if (n === 3) return false;
-    if (NODES3.has(node.type.name) || node.marks.some((m) => m.type.name === "formatChange") || ATTRS3.some((a) => node.attrs[a] != null)) n = 3;
-    else if (NODES.has(node.type.name) || node.marks.some((m) => MARKS.has(m.type.name)) || node.attrs.lineHeight != null || node.attrs.indent != null || node.attrs.role != null || node.attrs.background != null || node.attrs.spaceBefore != null || node.attrs.spaceAfter != null || node.attrs.anchor != null || node.attrs.bullet != null) n = 2;
-    return n < 3;
+    if (n === 4) return false;
+    let level = 1;
+    if (node.attrs.styleId != null) level = 4;
+    else if (NODES3.has(node.type.name) || node.marks.some((m) => m.type.name === "formatChange") || ATTRS3.some((a) => node.attrs[a] != null)) level = 3;
+    else if (NODES.has(node.type.name) || node.marks.some((m) => MARKS.has(m.type.name)) || node.attrs.lineHeight != null || node.attrs.indent != null || node.attrs.role != null || node.attrs.background != null || node.attrs.spaceBefore != null || node.attrs.spaceAfter != null || node.attrs.anchor != null || node.attrs.bullet != null) level = 2;
+    n = Math.max(n, level);
+    return n < 4;
   });
   return n;
 }

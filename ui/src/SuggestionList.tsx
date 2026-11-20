@@ -32,6 +32,7 @@ export function formatLabel(key: string): string {
     spacing: () => t("Paragraph spacing"),
     indent: () => t("Indent"),
     role: () => t("Paragraph style"),
+    styleId: () => t("Paragraph style"),
     bullet: () => t("List style"),
     numberStyle: () => t("List style"),
     start: () => t("Start number"),

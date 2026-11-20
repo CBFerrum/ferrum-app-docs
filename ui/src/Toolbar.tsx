@@ -63,6 +63,9 @@ import { DEFAULT_SIZE, FONTS, LINE_HEIGHTS, MAX_SIZE, MIN_SIZE, SIZES, cleanColo
 import { Palette, gridKeys } from "./Palette";
 import { Sep, Tip, Tool } from "./Tool";
 import { keyOf } from "./keys";
+import { ManageStylesDialog, NamedStyleItems, NewStyleDialog, namedValue } from "./StyleMenu";
+import type { DocStyle } from "./styles";
+import type * as Y from "yjs";
 
 const STYLES = [
   { id: "p", get label() { return t("Text"); } },
@@ -90,6 +93,7 @@ function selectionState(e: Editor) {
   const inList = e.isActive("bulletList") || e.isActive("orderedList");
   return {
     style: styleOf(e),
+    styleId: typeof block.styleId === "string" ? block.styleId : null,
     font: cleanFontFamily(text.fontFamily),
     size: cleanFontSize(text.fontSize),
     color: cleanColor(text.color),
@@ -419,8 +423,13 @@ export function Toolbar({
   suggesting,
   setSuggesting: setMode,
   onLink,
+  doc,
+  styles,
 }: {
   editor: Editor;
+  /** The shared document (its `styles` map) and the styles it has now. */
+  doc: Y.Doc;
+  styles: DocStyle[];
   pickImages: () => void;
   adding: boolean;
   suggesting: boolean;
@@ -430,6 +439,8 @@ export function Toolbar({
   const s = useEditorState({ editor, selector: ({ editor: e }) => selectionState(e) });
   const [spacing, setSpacing] = useState(false);
   const [numbering, setNumbering] = useState(false);
+  const [styleDialog, setStyleDialog] = useState<"new" | "manage" | null>(null);
+  const named = styles.find((x) => x.id === s.styleId);
   const run = () => editor.chain().focus();
   const bar = useRef<HTMLDivElement>(null);
   const [fitting, setFitting] = useState<number | null>(null);
@@ -524,15 +535,16 @@ export function Toolbar({
           <Drop
             editor={editor}
             label={t("Paragraph style")}
-            value={STYLES.find((o) => o.id === s.style)!.label}
+            value={named ? named.name : STYLES.find((o) => o.id === s.style)!.label}
             className="doc-drop-text doc-drop-style"
             content={
               <DropdownMenuRadioGroup
-                value={s.style}
+                value={named ? namedValue(named.id) : s.style}
                 onValueChange={(v) => {
-                  if (v === "p") run().setParagraphRole(null).run();
-                  else if (v === "title" || v === "subtitle") run().setParagraphRole(v).run();
-                  else run().setHeading({ level: Number(v.slice(1)) as 1 | 2 | 3 | 4 | 5 | 6 }).run();
+                  if (v.startsWith("named:")) run().setNamedStyle(v.slice(6)).run();
+                  else if (v === "p") run().setNamedStyle(null).setParagraphRole(null).run();
+                  else if (v === "title" || v === "subtitle") run().setNamedStyle(null).setParagraphRole(v).run();
+                  else run().setNamedStyle(null).setHeading({ level: Number(v.slice(1)) as 1 | 2 | 3 | 4 | 5 | 6 }).run();
                 }}
               >
                 {STYLES.map((o) => (
@@ -540,10 +552,11 @@ export function Toolbar({
                     {isolate(o.label)}
                   </DropdownMenuRadioItem>
                 ))}
+                <NamedStyleItems styles={styles} current={s.styleId} suggesting={suggesting} doc={doc} editor={editor} onDialog={setStyleDialog} />
               </DropdownMenuRadioGroup>
             }
           >
-            {isolate(STYLES.find((o) => o.id === s.style)!.label)}
+            {isolate(named ? named.name : STYLES.find((o) => o.id === s.style)!.label)}
           </Drop>
           <Drop
             editor={editor}
@@ -787,6 +800,8 @@ export function Toolbar({
       )}
       {spacing && <SpacingDialog editor={editor} sel={s} onClose={() => setSpacing(false)} />}
       {numbering && <NumberingDialog editor={editor} start={s.start} onClose={() => setNumbering(false)} />}
+      {styleDialog === "new" && <NewStyleDialog editor={editor} doc={doc} styles={styles} onClose={() => setStyleDialog(null)} />}
+      {styleDialog === "manage" && <ManageStylesDialog editor={editor} doc={doc} styles={styles} onClose={() => setStyleDialog(null)} />}
     </div>
   );
 }

@@ -334,6 +334,11 @@ declare module "@tiptap/core" {
   }
 }
 
+/** The id of a named style (styles.ts) a block names, or null: `[a-z0-9-]{1,40}`, never a built-in's. It reaches an attribute and
+ *  a selector only through this check. */
+const BUILT_IN_STYLES = new Set(["p", "title", "subtitle", "h1", "h2", "h3", "h4", "h5", "h6"]);
+export const cleanStyleId = (v: unknown): string | null => (typeof v === "string" && /^[a-z0-9-]{1,40}$/.test(v) && !BUILT_IN_STYLES.has(v) ? v : null);
+
 const BLOCKS = ["paragraph", "heading"];
 const CHARACTER_MARKS = ["bold", "italic", "underline", "strike", "code", "highlight", "textStyle", "subscript", "superscript"];
 
@@ -392,6 +397,17 @@ export const Formatting = Extension.create({
             keepOnSplit: true,
             parseHTML: (el: HTMLElement) => cleanDir(el.getAttribute("dir")),
             renderHTML: (a: Record<string, unknown>) => ({ dir: cleanDir(a.dir) ?? "auto" }),
+          },
+        },
+      },
+      {
+        types: BLOCKS,
+        attributes: {
+          // The named style (styles.ts) the block has, by id; one the document has no style for draws as the block's own look.
+          styleId: {
+            default: null,
+            parseHTML: (el: HTMLElement) => cleanStyleId(el.getAttribute("data-style")),
+            renderHTML: (a: Record<string, unknown>) => (cleanStyleId(a.styleId) ? { "data-style": cleanStyleId(a.styleId)! } : {}),
           },
         },
       },

@@ -39,6 +39,7 @@ import { dims, isUnset, paperFor, PRESETS, toPx, unitFor, writeSetup } from "./p
 import { goTo, insertFootnoteAndJump } from "./pages";
 import { headingByAnchor, targetOf } from "./links";
 import { usePageLayout, usePageSetup, usePrintStyle } from "./usePages";
+import { namedStyleCommands, readStyles, useDocStyles, useStyleList } from "./styles";
 import { addImages, uploadImage } from "./upload";
 import { type ItemInfo, allows, docTitle } from "./livedocs";
 import { openMention } from "./mention";
@@ -240,6 +241,9 @@ function LiveDoc({ file, session, info }: { file: string; session: CoeditSession
   openDoc.current = (id) => navigate(`/d/${id}`);
   const [paging, setPaging] = useState(false);
   const setup = usePageSetup(session.doc);
+  // The document's named styles: one rule each in the page while it is open (printing uses the same rules).
+  const styles = useStyleList(session.doc);
+  useDocStyles(session.doc, ".doc-sheet", styles);
   const paper = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState(0);
@@ -251,6 +255,7 @@ function LiveDoc({ file, session, info }: { file: string; session: CoeditSession
       editable: false,
       extensions: [
         ...documentExtensions(file),
+        namedStyleCommands(() => readStyles(session.doc)),
         PasteTidy,
         ColumnResize,
         Placeholder.configure({ placeholder: t("Type / for blocks and @ to mention someone, or just start writing") }),
@@ -697,7 +702,7 @@ function LiveDoc({ file, session, info }: { file: string; session: CoeditSession
       </header>
       {state.error && <Alert tone={state.closed ? "error" : "warning"}>{isolate(state.error)}</Alert>}
       <div className="doc-tools" ref={tools}>
-        {editor && editable && <Toolbar editor={editor} pickImages={pickImages} adding={adding} suggesting={suggesting} setSuggesting={setMode} onLink={() => setLinking(true)} />}
+        {editor && editable && <Toolbar editor={editor} doc={session.doc} styles={styles} pickImages={pickImages} adding={adding} suggesting={suggesting} setSuggesting={setMode} onLink={() => setLinking(true)} />}
         {editor && finding && state.loaded && <FindBar editor={editor} canReplace={editable} replacing={replacing} setReplacing={setReplacing} focus={findFocus} onClose={() => setFinding(false)} />}
       </div>
       {/* Escape in a bar over the page, the comments or the contents goes back to the text (menus and dialogs close first). */}

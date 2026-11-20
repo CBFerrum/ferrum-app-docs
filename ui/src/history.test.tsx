@@ -18,7 +18,7 @@ function draw(permission: string, at: number): string {
   qc.setQueryData(["drive", "space"], { id: "sp", root_folder: "root" });
   qc.setQueryData(["people"], { users: [{ id: "u1", email: "ana@acme.test", full_name: "Ana Rao" }] });
   qc.setQueryData(["docs", "versions", "f1"], VERSIONS);
-  for (const which of [4, 5, 7, "current"]) qc.setQueryData(["docs", "version-text", "f1", which], EMPTY);
+  for (const which of [4, 5, 7, "current"]) qc.setQueryData(["docs", "version-text", "f1", which], { json: EMPTY, styles: [] });
   return renderToString(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[`/d/f1/history?v=${at}`]}>
