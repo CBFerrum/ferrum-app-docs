@@ -46,6 +46,11 @@ export function sides(versions: Version[], v: number, against: Against): { older
   return { older: before ?? "start", newer: v };
 }
 
+/** Drive's request to make the document read as `version`, for everyone who has it open. */
+export function restoreRequest(space: string, file: string, version: number): { path: string; body: { file: string; version: number; in_place: true } } {
+  return { path: `/api/v1/DriveSpace/${space}/actions/restore_version`, body: { file, version, in_place: true } };
+}
+
 /** What a side is called above its page. */
 export const sideName = (w: Which) => (w === "current" ? t("The text now") : w === "start" ? t("Nothing yet") : t("Version {w}", { w }));
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Version, chosen, fileSize, parseAgainst, sideName, sides, summary } from "./versions";
+import { type Version, chosen, fileSize, parseAgainst, restoreRequest, sideName, sides, summary } from "./versions";
 
 const v = (version: number, current = false): Version => ({ id: `id${version}`, version, size: 100, author: "ana@acme.test", comment: null, created_at: "2026-11-01T10:00:00Z", current });
 // As Drive lists them: newest first.
@@ -37,5 +37,13 @@ describe("which versions are compared", () => {
     expect([sideName(3), sideName("current"), sideName("start")]).toEqual(["Version 3", "The text now", "Nothing yet"]);
     expect([fileSize(900), fileSize(2048), fileSize(5 * 1024 * 1024)]).toEqual(["900 B", "2 KB", "5.0 MB"]);
     expect([summary(0, 0), summary(1, 0), summary(12, 3), summary(0, 1)]).toEqual(["No changes in the words", "1 word added", "12 words added, 3 removed", "1 word removed"]);
+  });
+});
+
+describe("restoring a version in place", () => {
+  it("restore_in_place_asks_drive_for_in_place", () => {
+    const { path, body } = restoreRequest("sp", "f1", 4);
+    expect(path.endsWith("/DriveSpace/sp/actions/restore_version")).toBe(true);
+    expect(body).toEqual({ file: "f1", version: 4, in_place: true });
   });
 });

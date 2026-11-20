@@ -605,5 +605,12 @@
   "{n} of {max}": "{n} من {max}",
   "These open without a connection. They are forgotten when you sign out.": "تُفتح هذه بدون اتصال. تُمحى عند تسجيل الخروج.",
   "Let go of {title} on this device": "إزالة {title} من هذا الجهاز",
-  "Let go": "إزالة"
+  "Let go": "إزالة",
+  "Restore this version": "استعادة هذه النسخة",
+  "Restore version {version}?": "استعادة النسخة {version}؟",
+  "The document will read as it did in this version, for everyone who has it open. What it says now is kept as a version.": "سيظهر المستند كما كان في هذه النسخة لكل من فتحه. يُحفظ ما يقوله الآن كنسخة.",
+  "Restore": "استعادة",
+  "Restored version {version}": "تمت استعادة النسخة {version}",
+  "The document already reads as version {version}": "المستند يظهر بالفعل كما في النسخة {version}",
+  "The document already reads as this version": "المستند يظهر بالفعل كما في هذه النسخة"
 }

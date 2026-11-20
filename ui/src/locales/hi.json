@@ -605,5 +605,12 @@
   "{n} of {max}": "{n} / {max}",
   "These open without a connection. They are forgotten when you sign out.": "ये बिना कनेक्शन के खुलते हैं। साइन आउट करने पर ये हटा दिए जाते हैं।",
   "Let go of {title} on this device": "इस डिवाइस से {title} हटाएँ",
-  "Let go": "हटाएँ"
+  "Let go": "हटाएँ",
+  "Restore this version": "इस संस्करण को पुनर्स्थापित करें",
+  "Restore version {version}?": "संस्करण {version} पुनर्स्थापित करें?",
+  "The document will read as it did in this version, for everyone who has it open. What it says now is kept as a version.": "दस्तावेज़ वैसा ही दिखेगा जैसा इस संस्करण में था, हर उस व्यक्ति के लिए जिसने उसे खोल रखा है। अभी जो लिखा है वह एक संस्करण के रूप में रखा जाएगा।",
+  "Restore": "पुनर्स्थापित करें",
+  "Restored version {version}": "संस्करण {version} पुनर्स्थापित किया गया",
+  "The document already reads as version {version}": "दस्तावेज़ पहले से संस्करण {version} जैसा ही है",
+  "The document already reads as this version": "दस्तावेज़ पहले से इस संस्करण जैसा ही है"
 }

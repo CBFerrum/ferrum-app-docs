@@ -1,8 +1,9 @@
 // `/docs/d/:file/history`: a document's versions, read. The list of versions is on one side; beside
 // the version chosen is the one it is compared with (the version before it, the text now, or any
 // other), the words that changed marked in both, and a way to step from change to change. A version
-// of a live document is restored as a copy beside it, never over it: its editors hold the current
-// text, and the copy loses nothing of theirs.
+// of a live document is restored in place (Drive's `restore_version` with `in_place`: the document then
+// reads as that version for everyone who has it open, and what it said before is kept as a version) or as a
+// copy beside it, which loses nothing of what editors hold.
 //
 // Drive keeps the versions (`list_versions`, and each version's content from `files/{id}/content`);
 // the page draws them with the editor's own schema, read only.
@@ -18,13 +19,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import * as Y from "yjs";
 import { api, download, errorMessage, fetchBlob, formatDateTime, relativeTime, t, isolate } from "@ferrum/client";
-import { Alert, Badge, Button, ListSkeleton, Menu, MenuItem, ReaderSkeleton, Spinner, StatePanel, toast, useShellTitle } from "@ferrum/kit";
+import { Alert, Badge, Button, ListSkeleton, Menu, MenuItem, ReaderSkeleton, Spinner, StatePanel, confirmDialog, toast, useShellTitle } from "@ferrum/kit";
 import { usePeople } from "@ferrum/records";
 import { type Range, compare } from "./compare";
 import { type ItemInfo, allows, docTitle } from "./livedocs";
 import { documentExtensions } from "./schema";
 import { viewPlugins } from "./pages";
-import { type Version, type Which, chosen, fileSize, parseAgainst, sideName, sides, summary } from "./versions";
+import { type Version, type Which, chosen, fileSize, parseAgainst, restoreRequest, sideName, sides, summary } from "./versions";
 import { LoadFailed } from "./states";
 import "./livedoc.css";
 
@@ -154,8 +155,10 @@ export function HistoryPage() {
     }
   };
   const canRestore = !!info.data && allows(info.data.permission, "Edit") && !!space.data;
+  const [restoring, setRestoring] = useState<"place" | "copy" | null>(null);
   const restore = async () => {
     if (!version || !space.data) return;
+    setRestoring("copy");
     try {
       const made = await api.post<{ id: string; name: string }>(`/api/v1/DriveSpace/${space.data.id}/actions/restore_version`, { file, version: version.version });
       void qc.invalidateQueries({ queryKey: ["drive"] });
@@ -163,6 +166,31 @@ export function HistoryPage() {
       navigate(`/d/${made.id}`, { state: { from: "docs" } });
     } catch (e) {
       toast(errorMessage(e), "error");
+    } finally {
+      setRestoring(null);
+    }
+  };
+  const restoreHere = async () => {
+    if (!version || !space.data) return;
+    const n = version.version;
+    if (!(await confirmDialog({ title: t("Restore version {version}?", { version: n }), message: t("The document will read as it did in this version, for everyone who has it open. What it says now is kept as a version."), confirmLabel: t("Restore") }))) return;
+    setRestoring("place");
+    try {
+      const { path, body } = restoreRequest(space.data.id, file, n);
+      const done = await api.post<{ unchanged?: boolean }>(path, body);
+      if (done.unchanged) {
+        toast(t("The document already reads as version {version}", { version: n }));
+        return;
+      }
+      void qc.invalidateQueries({ queryKey: ["docs", "versions", file] });
+      void qc.invalidateQueries({ queryKey: ["docs", "version-text", file] });
+      void qc.invalidateQueries({ queryKey: ["drive"] });
+      toast(t("Restored version {version}", { version: n }));
+      navigate(`/d/${file}`, { state: { from: "docs" } });
+    } catch (e) {
+      toast(errorMessage(e), "error");
+    } finally {
+      setRestoring(null);
     }
   };
   const when = (v: Version) => (
@@ -269,7 +297,17 @@ export function HistoryPage() {
                   </>
                 )}
               </Menu>
-              <Button size="sm" variant="primary" disabled={!canRestore} title={canRestore ? t("Makes a new document from this version; the document keeps its text") : t("Restoring needs permission to edit the document")} onClick={() => void restore()}>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!canRestore || !!version?.current || restoring !== null}
+                aria-busy={restoring === "place"}
+                title={!canRestore ? t("Restoring needs permission to edit the document") : version?.current ? t("The document already reads as this version") : undefined}
+                onClick={() => void restoreHere()}
+              >
+                {t("Restore this version")}
+              </Button>
+              <Button size="sm" variant="default" disabled={!canRestore || restoring !== null} aria-busy={restoring === "copy"} title={canRestore ? t("Makes a new document from this version; the document keeps its text") : t("Restoring needs permission to edit the document")} onClick={() => void restore()}>
                 {t("Restore as a copy")}
               </Button>
             </div>
