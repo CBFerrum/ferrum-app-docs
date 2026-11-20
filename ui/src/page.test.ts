@@ -6,7 +6,7 @@ import * as Y from "yjs";
 import { documentExtensions } from "./schema";
 import { columnOf } from "./layout";
 import { cleanHref, headingByAnchor, targetOf } from "./links";
-import { LEGACY, PRESETS, cleanSetup, dims, formatLength, isUnset, paperFor, parseLength, presetOf, readSetup, unitFor, watchSetup, writeSetup } from "./page";
+import { LEGACY, PRESETS, cleanSetup, columnWidth, dims, formatLength, isUnset, paperFor, parseLength, pageMap, presetOf, readSetup, unitFor, watchSetup, writeSetup } from "./page";
 import { boxContent, cssString, linesOf, printDate, printStyle } from "./print";
 import { readFormat } from "./compat";
 
@@ -112,5 +112,43 @@ describe("the printed date", () => {
     } finally {
       setTimeZone(undefined);
     }
+  });
+
+  it("columns_are_one_two_or_three", () => {
+    expect([4, "x", 0, undefined, null].map((v) => cleanSetup({ columns: v }).columns)).toEqual([1, 1, 1, 1, 1]);
+    expect([2, "2", 3, "3"].map((v) => cleanSetup({ columns: v }).columns)).toEqual([2, 2, 3, 3]);
+  });
+  it("the_gap_is_bounded", () => {
+    expect([100, 283, 720, 1440, 5000, "x"].map((v) => cleanSetup({ columns: 2, columnGap: v }).columnGap)).toEqual([720, 283, 720, 1440, 720, 720]);
+  });
+  it("columns_that_leave_under_an_inch_are_lowered", () => {
+    const narrow = { size: "A5", orientation: "portrait", left: 2880, right: 2880, columns: 3, columnGap: 1440 };
+    const s = cleanSetup(narrow);
+    expect(s.columns).toBeLessThan(3);
+    expect(columnWidth(s)).toBeGreaterThanOrEqual(1440);
+    expect(columnWidth({ ...LEGACY, columns: 2 })).toBe(Math.floor((11906 - 2268 - 720) / 2));
+  });
+  it("writing_columns_raises_the_format_to_5_and_one_column_leaves_it", () => {
+    const doc = new Y.Doc();
+    writeSetup(doc, { ...LEGACY });
+    expect(readFormat(doc)).toBe(2);
+    writeSetup(doc, { ...LEGACY, columns: 2, columnGap: 600 });
+    expect(readFormat(doc)).toBe(5);
+    expect(readSetup(doc)).toMatchObject({ columns: 2, columnGap: 600 });
+  });
+  it("one_column_removes_the_keys", () => {
+    const doc = new Y.Doc();
+    writeSetup(doc, { ...LEGACY, columns: 3 });
+    expect(pageMap(doc).get("columns")).toBe(3);
+    writeSetup(doc, { ...LEGACY, columns: 1 });
+    expect(pageMap(doc).has("columns") || pageMap(doc).has("columnGap")).toBe(false);
+  });
+  it("two_columns_print_as_two", () => {
+    const none = { header: [], footer: [], firstHeader: [], firstFooter: [] };
+    const two = printStyle({ ...LEGACY, columns: 2, columnGap: 720 }, none, { title: "", date: "" });
+    expect(two).toContain("column-count: 2");
+    expect(two).toContain("column-gap: 0.5in");
+    expect(two).toContain("break-after: column");
+    expect(printStyle(LEGACY, none, { title: "", date: "" })).not.toContain("column-count");
   });
 });

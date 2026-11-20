@@ -7,7 +7,7 @@
 // footnote"), so such a client fails to open the document and leaves the shared text as it is (see
 // pages.test.ts); it never writes a version of the text without them.
 
-import { type Editor, Extension, Node, mergeAttributes } from "@tiptap/core";
+import { type CommandProps, type Editor, Extension, Node, mergeAttributes } from "@tiptap/core";
 import { Document } from "@tiptap/extension-document";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection, type Transaction, type EditorState } from "@tiptap/pm/state";
@@ -33,6 +33,7 @@ declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     docPages: {
       insertPageBreak: () => ReturnType;
+      insertColumnBreak: () => ReturnType;
       insertContents: () => ReturnType;
       /** Puts a footnote reference at the caret; the body is made at the end of the document. */
       insertFootnote: (id?: string) => ReturnType;
@@ -40,6 +41,29 @@ declare module "@tiptap/core" {
       setParagraphRole: (role: "title" | "subtitle" | null) => ReturnType;
     };
   }
+}
+
+/** Puts a block that is only layout (`name`: a page break or a column break) between the document's own blocks, at the caret. */
+function insertBreak(name: string, { tr, dispatch, state, editor }: CommandProps): boolean {
+  if (dispatch && suggestingRefuses(editor)) return false;
+  const type = state.schema.nodes[name]!;
+  // Not in a footnote: the notes are the end of the document, nothing goes after them.
+  for (let d = state.selection.$from.depth; d > 0; d--) if (state.selection.$from.node(d).type.name === "footnote") return false;
+  // Only between the document's own blocks: a break inside a table or a list goes after it.
+  tr.deleteSelection();
+  const at = tr.selection.$from;
+  let pos: number;
+  if (at.depth === 1 && at.parent.isTextblock) {
+    tr.split(at.pos, 1, at.parentOffset === at.parent.content.size ? [{ type: state.schema.nodes.paragraph! }] : undefined);
+    pos = at.pos + 1;
+  } else pos = at.depth >= 1 ? at.after(1) : at.pos;
+  tr.insert(pos, type.create());
+  // The caret goes to the text after the break (a new paragraph when nothing follows).
+  const after = pos + 1;
+  if (!tr.doc.resolve(after).nodeAfter?.isTextblock) tr.insert(after, state.schema.nodes.paragraph!.create());
+  tr.setSelection(TextSelection.near(tr.doc.resolve(after + 1)));
+  if (dispatch) dispatch(tr.scrollIntoView());
+  return true;
 }
 
 export const PageBreak = Node.create({
@@ -56,32 +80,31 @@ export const PageBreak = Node.create({
   },
   addCommands() {
     return {
-      insertPageBreak:
-        () =>
-        ({ tr, dispatch, state, editor }) => {
-          if (dispatch && suggestingRefuses(editor)) return false;
-          const type = state.schema.nodes.pageBreak!;
-          // Not in a footnote: the notes are the end of the document, nothing goes after them.
-          for (let d = state.selection.$from.depth; d > 0; d--) if (state.selection.$from.node(d).type.name === "footnote") return false;
-          // Only between the document's own blocks: a break inside a table or a list goes after it.
-          tr.deleteSelection();
-          const at = tr.selection.$from;
-          let pos: number;
-          if (at.depth === 1 && at.parent.isTextblock) {
-            tr.split(at.pos, 1, at.parentOffset === at.parent.content.size ? [{ type: state.schema.nodes.paragraph! }] : undefined);
-            pos = at.pos + 1;
-          } else pos = at.depth >= 1 ? at.after(1) : at.pos;
-          tr.insert(pos, type.create());
-          // The caret goes to the text after the break (a new paragraph when nothing follows).
-          const after = pos + 1;
-          if (!tr.doc.resolve(after).nodeAfter?.isTextblock) tr.insert(after, state.schema.nodes.paragraph!.create());
-          tr.setSelection(TextSelection.near(tr.doc.resolve(after + 1)));
-          if (dispatch) dispatch(tr.scrollIntoView());
-          return true;
-        },
+      insertPageBreak: () => (props) => insertBreak("pageBreak", props),
     };
   },
   // Mod-Enter, the page break in a word processor (StarterKit's hard break has it otherwise), is in keys.ts.
+});
+
+/** A column break: where the next column of a document in columns begins. Only layout, like a page break: the editing surface
+ *  is one continuous sheet, and print and downloads flow the text in real columns. */
+export const ColumnBreak = Node.create({
+  name: "columnBreak",
+  group: "block",
+  atom: true,
+  selectable: true,
+  draggable: false,
+  parseHTML() {
+    return [{ tag: "div[data-column-break]" }];
+  },
+  renderHTML() {
+    return ["div", { "data-column-break": "", class: "doc-column-break", "data-label": t("Column break") }];
+  },
+  addCommands() {
+    return {
+      insertColumnBreak: () => (props) => insertBreak("columnBreak", props),
+    };
+  },
 });
 
 // ── table of contents ──
@@ -439,4 +462,4 @@ export const PagesExtension = Extension.create({
 });
 
 /** The extensions of this file, for the schema. */
-export const pagesExtensions = () => [PageBreak, TableOfContents, FootnoteRef, Footnote, Structure, PagesExtension];
+export const pagesExtensions = () => [PageBreak, ColumnBreak, TableOfContents, FootnoteRef, Footnote, Structure, PagesExtension];

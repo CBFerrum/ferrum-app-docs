@@ -109,10 +109,20 @@ describe("named styles", () => {
   it("a_format_3_client_refuses_a_document_with_styles", () => {
     // What a format 3 client compares: a document with a style records a format above its own (it reads `format` and
     // refuses to draw what it would show without the styles' meaning).
-    expect(FORMAT).toBe(4);
+    expect(FORMAT).toBeGreaterThanOrEqual(4);
     const doc = new Y.Doc();
     pageMap(doc).set("format", 4);
     expect(readFormat(doc)).toBeGreaterThan(3);
     expect(checkFormat(doc, schema).ok, "this client knows format 4").toBe(true);
+  });
+});
+
+describe("text columns", () => {
+  it("a_format_4_client_refuses_a_document_in_columns", () => {
+    // What a format 4 client compares: a document in columns records a format above its own.
+    expect(FORMAT).toBe(5);
+    const doc = new Y.Doc();
+    pageMap(doc).set("format", 5);
+    expect(readFormat(doc)).toBeGreaterThan(4);
   });
 });

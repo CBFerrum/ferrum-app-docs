@@ -122,5 +122,7 @@ export function printStyle(setup: PageSetup, regions: Record<"header" | "footer"
   const page = (header: Line[], footer: Line[]) => `${boxes("top", header, ctx)}\n  ${boxes("bottom", footer, ctx)}`;
   let css = `@page {\n  size: ${inches(w)} ${inches(h)};\n  margin: ${inches(setup.top)} ${inches(setup.right)} ${inches(setup.bottom)} ${inches(setup.left)};\n  ${page(regions.header, regions.footer)}\n}\n`;
   if (setup.differentFirst) css += `@page :first {\n  ${page(regions.firstHeader, regions.firstFooter)}\n}\n`;
+  // Text columns flow for real in print (the editing surface shows one); a column break ends a column.
+  if (setup.columns > 1) css += `@media print {\n  .doc-body { column-count: ${setup.columns}; column-gap: ${inches(setup.columnGap)}; }\n  .doc-column-break { break-after: column; }\n}\n`;
   return css;
 }

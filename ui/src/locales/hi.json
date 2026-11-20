@@ -631,5 +631,15 @@
   "Paragraphs in this style keep their text and go back to plain {base}.": "इस शैली के अनुच्छेद अपना पाठ रखते हैं और सादे {base} पर लौट जाते हैं।",
   "text": "पाठ",
   "heading {n}": "शीर्षक {n}",
-  "Styles are changed while editing, not while suggesting": "शैलियाँ संपादन के समय बदली जाती हैं, सुझाव देते समय नहीं"
+  "Styles are changed while editing, not while suggesting": "शैलियाँ संपादन के समय बदली जाती हैं, सुझाव देते समय नहीं",
+  "Columns": "स्तंभ",
+  "Space between columns ({unit})": "स्तंभों के बीच की जगह ({unit})",
+  "Space between columns: between {min} and {max} {unit}": "स्तंभों के बीच की जगह: {min} से {max} {unit} के बीच",
+  "The page is too narrow for {n} columns with these margins": "इन हाशियों के साथ पृष्ठ {n} स्तंभों के लिए बहुत संकरा है",
+  "{n} columns, shown as one while you edit": "{n} स्तंभ, संपादन के समय एक की तरह दिखते हैं",
+  "Columns flow in print and downloads; here the text is one column wide": "स्तंभ प्रिंट और डाउनलोड में बहते हैं; यहाँ पाठ एक स्तंभ चौड़ा है",
+  "Column {n}": "स्तंभ {n}",
+  "Column break": "स्तंभ विराम",
+  "Start the next column here": "अगला स्तंभ यहाँ से शुरू करें",
+  "The page has columns this editor cannot keep (more than three, of different widths, or in a part of the document): the text is in one column.": "पृष्ठ में ऐसे स्तंभ हैं जिन्हें यह संपादक नहीं रख सकता (तीन से अधिक, अलग चौड़ाई के, या दस्तावेज़ के एक भाग में): पाठ एक स्तंभ में है।"
 }

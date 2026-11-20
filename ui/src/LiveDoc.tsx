@@ -35,7 +35,7 @@ import { LinkCard, LinkPanel } from "./LinkTools";
 import { PageRegion } from "./PageRegions";
 import { StatusBar } from "./StatusBar";
 import { type DeviceCopy, KeptFull, MAX_KEPT, deviceStore, openedFrom } from "./kept";
-import { dims, isUnset, paperFor, PRESETS, toPx, unitFor, writeSetup } from "./page";
+import { columnWidth, dims, isUnset, paperFor, PRESETS, toPx, unitFor, writeSetup } from "./page";
 import { goTo, insertFootnoteAndJump } from "./pages";
 import { headingByAnchor, targetOf } from "./links";
 import { usePageLayout, usePageSetup, usePrintStyle } from "./usePages";
@@ -662,6 +662,7 @@ function LiveDoc({ file, session, info }: { file: string; session: CoeditSession
                     <MenuItem onSelect={item(() => run().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run())}>{t("Table")}</MenuItem>
                     <MenuItem onSelect={item(() => setLinking(true))}>{t("Link")}</MenuItem>
                     <MenuItem onSelect={item(() => run().insertPageBreak().run())}>{t("Page break")}</MenuItem>
+                    {setup.columns > 1 && <MenuItem onSelect={item(() => run().insertColumnBreak().run())}>{t("Column break")}</MenuItem>}
                     <MenuItem onSelect={item(() => run().insertContents().run())}>{t("Table of contents")}</MenuItem>
                     <MenuItem onSelect={item(() => insertFootnoteAndJump(editor))}>{t("Footnote")}</MenuItem>
                     <MenuItem onSelect={item(() => run().insertDate().run())}>{t("Date")}</MenuItem>
@@ -733,6 +734,8 @@ function LiveDoc({ file, session, info }: { file: string; session: CoeditSession
                 "--mb": `${real ? toPx(setup.bottom) : Math.min(toPx(setup.bottom), 48)}px`,
                 "--ml": `${real ? toPx(setup.left) : Math.min(toPx(setup.left), 24)}px`,
                 "--mr": `${real ? toPx(setup.right) : Math.min(toPx(setup.right), 24)}px`,
+                // A document in columns is drawn one column wide, so each line breaks where it will in print.
+                "--col-w": real && setup.columns > 1 ? `${toPx(columnWidth(setup))}px` : undefined,
               } as React.CSSProperties
             }
           >
@@ -759,9 +762,10 @@ function LiveDoc({ file, session, info }: { file: string; session: CoeditSession
                 pair={setup.differentFirst ? { first: bottomFirst, set: setBottomFirst } : undefined}
               />
             )}
+            {real && layout?.columns.map((c) => <div key={`${c.page}-${c.column}`} className="doc-column-rule" style={{ insetBlockStart: c.top }} data-label={t("Column {n}", { n: c.column })} aria-hidden />)}
             {real && layout?.marks.map((m) => <div key={m.page} className="doc-pagemark" style={{ insetBlockStart: m.top }} data-label={t("Page {page}", { page: m.page })} aria-hidden />)}
           </div>
-          {editor && editable && <EditorMenus editor={editor} menu={menu} listId={listId} pickImages={pickImages} onMentioned={notified} />}
+          {editor && editable && <EditorMenus columns={setup.columns > 1} editor={editor} menu={menu} listId={listId} pickImages={pickImages} onMentioned={notified} />}
           {editor && editable && !suggesting && (
             <>
               <TableBar editor={editor} />

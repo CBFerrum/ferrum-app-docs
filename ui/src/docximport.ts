@@ -246,7 +246,8 @@ class Reader {
       else if (c.name === "w:br" || c.name === "w:cr") {
         const type = c.attrs["w:type"];
         if (type === "page") out.push({ block: { type: "pageBreak" } });
-        else if (type !== "column") out.push({ inline: { type: "hardBreak" } });
+        else if (type === "column") out.push({ block: { type: "columnBreak" } });
+        else out.push({ inline: { type: "hardBreak" } });
       } else if (c.name === "w:footnoteReference" || c.name === "w:endnoteReference") {
         const wid = c.attrs["w:id"] ?? "";
         if (this.parts.footnotes.has(c.name === "w:endnoteReference" ? `e${wid}` : wid)) {
@@ -389,6 +390,8 @@ class Reader {
     const sect = props && child(props, "w:sectPr");
     if (sect) {
       this.notes.sections++;
+      // The columns of a section that is not the last are lost: only the document's last section sets the page.
+      if (Number(child(sect, "w:cols")?.attrs["w:num"]) > 1) this.notes.columns = true;
       if (val(sect, "w:type") !== "continuous") out.push({ type: "pageBreak" });
     }
     return out;
@@ -567,9 +570,11 @@ export async function convertDocx(bytes: Uint8Array): Promise<Converted> {
     const h = Number(sz?.attrs["w:h"]) || 16838;
     const landscape = sz?.attrs["w:orient"] === "landscape" || w > h;
     const paper = closestPaper(landscape ? Math.min(w, h) : w, landscape ? Math.max(w, h) : h, notesList);
-    setup = cleanSetup({ size: paper.size, orientation: landscape ? "landscape" : "portrait", top: Number(mar?.attrs["w:top"]), right: Number(mar?.attrs["w:right"]), bottom: Number(mar?.attrs["w:bottom"]), left: Number(mar?.attrs["w:left"]), differentFirst: !!child(sect, "w:titlePg") });
-    const cols = Number(child(sect, "w:cols")?.attrs["w:num"]);
-    if (cols > 1) reader.notes.columns = true;
+    // Equal columns, two or three, are kept; more than three, or of unequal widths, are counted as lost.
+    const colsEl = child(sect, "w:cols");
+    const cols = Number(colsEl?.attrs["w:num"]);
+    setup = cleanSetup({ size: paper.size, orientation: landscape ? "landscape" : "portrait", top: Number(mar?.attrs["w:top"]), right: Number(mar?.attrs["w:right"]), bottom: Number(mar?.attrs["w:bottom"]), left: Number(mar?.attrs["w:left"]), differentFirst: !!child(sect, "w:titlePg"), columns: cols > 1 ? Math.min(cols, 3) : 1, columnGap: Number(colsEl?.attrs["w:space"]) });
+    if (cols > 3 || (cols > 1 && ["0", "false"].includes(colsEl?.attrs["w:equalWidth"] ?? "")) || setup.columns < Math.min(cols, 3)) reader.notes.columns = true;
     for (const [tag, kinds] of [["w:headerReference", { default: "header", first: "firstHeader" }], ["w:footerReference", { default: "footer", first: "firstFooter" }]] as const) {
       for (const ref of elements(sect, tag)) {
         const region = (kinds as Record<string, string>)[ref.attrs["w:type"] ?? "default"] as keyof Converted["regions"] | undefined;
@@ -614,7 +619,7 @@ export async function convertDocx(bytes: Uint8Array): Promise<Converted> {
   if (n.charts) notesList.push(n.charts === 1 ? tr("1 chart or diagram was left out.") : tr("{n} charts or diagrams were left out.", { n: n.charts }));
   if (n.picturesLost) notesList.push(n.picturesLost === 1 ? tr("1 picture could not be read and was left out.") : tr("{n} pictures could not be read and were left out.", { n: n.picturesLost }));
   if (n.internalLinks) notesList.push(n.internalLinks === 1 ? tr("1 link to a place inside the document was kept as plain text.") : tr("{n} links to places inside the document were kept as plain text.", { n: n.internalLinks }));
-  if (n.columns) notesList.push(tr("The page has columns: the text is in one column."));
+  if (n.columns) notesList.push(tr("The page has columns this editor cannot keep (more than three, of different widths, or in a part of the document): the text is in one column."));
   if (n.sections > 1) notesList.push(tr("The document has several sections: the page setup of the last one applies to all, and each section break became a page break."));
   if (!content.length && !Object.keys(regions).length) throw new Error(tr("This Word document has no text to import."));
   return { content, footnotes: foot, regions, setup, pictures: reader.pictures, notes: notesList };

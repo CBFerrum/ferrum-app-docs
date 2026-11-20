@@ -47,6 +47,7 @@ export function StatusBar({ editor, pages, setup }: { editor: Editor; pages: num
       <span>{n.selChars ? t("{selected} of {chars} characters", { selected: nf.format(n.selChars), chars: nf.format(n.chars) }) : t("{chars} characters", { chars: nf.format(n.chars) })}</span>
       {pages !== null && <span title={t("As the printer will cut it")}>{pages === 1 ? t("1 page") : t("{pages} pages", { pages })}</span>}
       <span>{t("{paper}, {orientation}", { paper: setup.size, orientation: setup.orientation === "landscape" ? t("landscape") : t("portrait") })}</span>
+      {setup.columns > 1 && <span title={t("Columns flow in print and downloads; here the text is one column wide")}>{t("{n} columns, shown as one while you edit", { n: setup.columns })}</span>}
     </div>
   );
 }

@@ -123,6 +123,31 @@ describe("a Word file as a Docs document", () => {
     expect(c.notes.join(" ")).toMatch(/nearest size/);
   });
 
+  const inSection = (sect: string, before = "") => `<w:document ${NS}><w:body>${before}${p(r("x"))}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134"/>${sect}</w:sectPr></w:body></w:document>`;
+
+  it("a_two_column_word_file_opens_in_two_columns", async () => {
+    const c = await convertDocx(await docx(inSection('<w:cols w:num="2" w:space="708"/>')));
+    expect(c.setup).toMatchObject({ columns: 2, columnGap: 708 });
+    expect(c.notes.join(" ")).not.toMatch(/columns/);
+    expect((await convertDocx(await docx(inSection("")))).setup).toMatchObject({ columns: 1 });
+  });
+
+  it("unequal_or_many_columns_are_still_counted", async () => {
+    for (const sect of ['<w:cols w:num="4" w:space="360"/>', '<w:cols w:num="2" w:equalWidth="0"><w:col w:w="2000"/><w:col w:w="6000"/></w:cols>']) {
+      const c = await convertDocx(await docx(inSection(sect)));
+      expect(c.notes.join(" "), sect).toMatch(/columns/);
+    }
+    // Four equal columns keep three; a section that is not the last loses its own.
+    expect((await convertDocx(await docx(inSection('<w:cols w:num="4" w:space="360"/>')))).setup).toMatchObject({ columns: 3 });
+    const early = p("", '<w:sectPr><w:cols w:num="2"/></w:sectPr>');
+    expect((await convertDocx(await docx(inSection("", early)))).notes.join(" ")).toMatch(/columns/);
+  });
+
+  it("a_column_break_is_kept", async () => {
+    const c = await convertDocx(await docx(inSection('<w:cols w:num="2" w:space="708"/>', p('<w:r><w:br w:type="column"/></w:r>'))));
+    expect(all(c.content).some((n) => n.type === "columnBreak")).toBe(true);
+  });
+
   it("refuses what is not a Word file, and an empty one", async () => {
     await expect(convertDocx(bytesOf("not a zip"))).rejects.toThrow(/not a Word document/);
     await expect(convertDocx(await docx(`<w:document ${NS}><w:body>${p("")}</w:body></w:document>`))).rejects.toThrow(/no text to import/);

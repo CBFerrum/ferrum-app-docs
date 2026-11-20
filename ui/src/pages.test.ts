@@ -188,3 +188,27 @@ describe("find whole word", () => {
     e.destroy();
   });
 });
+
+describe("a column break", () => {
+  it("a_column_break_is_a_block_that_is_only_layout", () => {
+    const { e } = make();
+    e.commands.setContent("<p>First part second part</p>");
+    e.commands.setTextSelection(11);
+    expect(e.commands.insertColumnBreak()).toBe(true);
+    expect(names(e)).toEqual(["paragraph", "columnBreak", "paragraph"]);
+    expect(e.state.doc.child(0).textContent + e.state.doc.child(2).textContent).toBe("First part second part");
+    expect(e.getHTML()).toContain("data-column-break");
+    e.commands.setContent('<div data-column-break=""></div><p>x</p>');
+    expect(names(e)[0]).toBe("columnBreak");
+    e.destroy();
+  });
+  it("a_column_break_is_format_5", async () => {
+    const { formatOf } = await import("./compat");
+    const { e } = make();
+    e.commands.setContent("<p>one</p>");
+    expect(formatOf(e.state.doc)).toBe(1);
+    e.commands.insertColumnBreak();
+    expect(formatOf(e.state.doc)).toBe(5);
+    e.destroy();
+  });
+});

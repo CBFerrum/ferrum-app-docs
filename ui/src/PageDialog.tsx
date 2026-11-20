@@ -6,7 +6,7 @@ import { type FormEvent, useId, useState } from "react";
 import type * as Y from "yjs";
 import { t } from "@ferrum/client";
 import { Button, Dialog, Field } from "@ferrum/kit";
-import { MAX_MARGIN, MIN_MARGIN, MIN_TEXT, PAPERS, PAPER_NAMES, type Paper, type PageSetup, PRESETS, type Preset, type Unit, dims, formatLength, parseLength, presetOf, writeSetup } from "./page";
+import { MAX_GAP, MAX_MARGIN, MIN_COLUMN, MIN_GAP, MIN_MARGIN, MIN_TEXT, PAPERS, PAPER_NAMES, type Paper, type PageSetup, PRESETS, type Preset, type Unit, columnWidth, dims, formatLength, parseLength, presetOf, writeSetup } from "./page";
 
 const SIDES = ["top", "bottom", "left", "right"] as const;
 const sideName = (s: (typeof SIDES)[number]) => (s === "top" ? t("Top") : s === "bottom" ? t("Bottom") : s === "left" ? t("Left") : t("Right"));
@@ -17,8 +17,11 @@ export default function PageDialog({ doc, setup, unit, onClose }: { doc: Y.Doc; 
   const [paper, setPaper] = useState<Paper>(setup.size);
   const [orientation, setOrientation] = useState(setup.orientation);
   const [first, setFirst] = useState(setup.differentFirst);
+  const [columns, setColumns] = useState<1 | 2 | 3>(setup.columns);
+  const [gap, setGap] = useState(formatLength(setup.columnGap, unit));
   const [text, setText] = useState<Record<(typeof SIDES)[number], string>>({ top: formatLength(setup.top, unit), bottom: formatLength(setup.bottom, unit), left: formatLength(setup.left, unit), right: formatLength(setup.right, unit) });
   const parsed = Object.fromEntries(SIDES.map((s) => [s, parseLength(text[s], unit)])) as Record<(typeof SIDES)[number], number | null>;
+  const parsedGap = parseLength(gap, unit);
   const [w, h] = dims({ size: paper, orientation });
   const problem = (() => {
     for (const s of SIDES) {
@@ -27,6 +30,10 @@ export default function PageDialog({ doc, setup, unit, onClose }: { doc: Y.Doc; 
       if (v < MIN_MARGIN || v > MAX_MARGIN) return t("{side}: between {min} and {max} {unit}", { side: sideName(s), min: formatLength(MIN_MARGIN, unit), max: formatLength(MAX_MARGIN, unit), unit });
     }
     if (w - parsed.left! - parsed.right! < MIN_TEXT || h - parsed.top! - parsed.bottom! < MIN_TEXT) return t("The margins leave too little room for text");
+    if (columns > 1) {
+      if (parsedGap === null || parsedGap < MIN_GAP || parsedGap > MAX_GAP) return t("Space between columns: between {min} and {max} {unit}", { min: formatLength(MIN_GAP, unit), max: formatLength(MAX_GAP, unit), unit });
+      if (columnWidth({ size: paper, orientation, left: parsed.left!, right: parsed.right!, columns, columnGap: parsedGap }) < MIN_COLUMN) return t("The page is too narrow for {n} columns with these margins", { n: columns });
+    }
     return null;
   })();
   const preset = problem ? null : presetOf({ top: parsed.top!, right: parsed.right!, bottom: parsed.bottom!, left: parsed.left! });
@@ -34,7 +41,7 @@ export default function PageDialog({ doc, setup, unit, onClose }: { doc: Y.Doc; 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (problem) return;
-    writeSetup(doc, { size: paper, orientation, top: parsed.top!, right: parsed.right!, bottom: parsed.bottom!, left: parsed.left!, differentFirst: first });
+    writeSetup(doc, { size: paper, orientation, top: parsed.top!, right: parsed.right!, bottom: parsed.bottom!, left: parsed.left!, differentFirst: first, columns, columnGap: parsedGap ?? setup.columnGap });
     onClose();
   };
   // A small page with its text area, to see what the margins do.
@@ -69,6 +76,18 @@ export default function PageDialog({ doc, setup, unit, onClose }: { doc: Y.Doc; 
                 {t("Landscape")}
               </Button>
             </div>
+            <div role="group" aria-label={t("Columns")} style={{ display: "flex", gap: 6 }}>
+              {([1, 2, 3] as const).map((n) => (
+                <Button key={n} size="sm" aria-pressed={columns === n} variant={columns === n ? "primary" : "default"} onClick={() => setColumns(n)}>
+                  {n}
+                </Button>
+              ))}
+            </div>
+            {columns > 1 && (
+              <Field label={t("Space between columns ({unit})", { unit: unit === "cm" ? t("cm") : t("in") })} htmlFor={`${id}-gap`}>
+                <input id={`${id}-gap`} className="input" inputMode="decimal" value={gap} aria-invalid={parsedGap === null || undefined} onChange={(e) => setGap(e.target.value)} />
+              </Field>
+            )}
           </div>
           <div aria-hidden style={{ position: "relative", inlineSize: w * scale, blockSize: h * scale, background: "var(--surface)", border: "1px solid var(--border-strong)", flex: "none" }}>
             {!problem && <div style={{ position: "absolute", insetBlockStart: parsed.top! * scale, insetBlockEnd: parsed.bottom! * scale, insetInlineStart: parsed.left! * scale, insetInlineEnd: parsed.right! * scale, border: "1px dashed var(--primary)" }} />}

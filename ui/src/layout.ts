@@ -9,14 +9,23 @@
 // the text. (True pagination in the editor would have to move the text to fit what the printer does
 // later, and could only guess at it; here the layout engine says.)
 
-import { type PageSetup, dims, toPx } from "./page";
+import { type PageSetup, columnWidth, dims, toPx } from "./page";
 
 export interface Layout {
   /** The number of pages the printer will make. */
   pages: number;
   /** Where each page after the first starts, in px from the top of `sheet` (empty when the sheet is not at the paper's width, or a page starts at an explicit break). */
   marks: { page: number; top: number }[];
+  /** Where each column after the first of a page starts, for a document in columns (empty for one column). */
+  columns: { page: number; column: number; top: number }[];
 }
+
+/** The page a place is on when it is in measure column `k` (one per text column), `n` text columns to a page, after `shifts`
+ *  measure columns skipped by page breaks. */
+export const pageOf = (k: number, n: number, shifts: number) => Math.floor((k + shifts) / n) + 1;
+
+/** The shift after a page break in measure column `k`: the columns left on its page stay empty, so the next leaf starts a page. */
+export const shiftAfterBreak = (k: number, n: number, shifts: number) => (n > 1 ? shifts + (n - 1) - ((k + shifts) % n) : shifts);
 
 /** Which column a place is in, from its distance along the line of columns. */
 export const columnOf = (distance: number, pitch: number) => Math.max(0, Math.floor(distance / pitch + 0.02));
@@ -41,7 +50,7 @@ function leavesOf(root: HTMLElement): Leaf[] {
     } else {
       const el = n as HTMLElement;
       if (skipped(el)) continue;
-      if (el.matches("img, hr, .doc-page-break, br.ProseMirror-trailingBreak")) out.push({ node: el, text: false });
+      if (el.matches("img, hr, .doc-page-break, .doc-column-break, br.ProseMirror-trailingBreak")) out.push({ node: el, text: false });
     }
   }
   return out;
@@ -72,8 +81,10 @@ async function pictures(root: HTMLElement, ms: number) {
  *  (marks are measured from its top); with `marks` false only the count is worked out. Null when the live
  *  text changed while the pictures were loading (the caller measures again). */
 export async function measure(live: HTMLElement, sheet: HTMLElement, setup: PageSetup, marks: boolean): Promise<Layout | null> {
-  const [w, h] = dims(setup);
-  const width = toPx(w - setup.left - setup.right);
+  const [, h] = dims(setup);
+  const n = setup.columns;
+  // The copy is laid out in columns as wide as one text column: each is a page, or one of a page's columns.
+  const width = toPx(columnWidth(setup));
   const height = toPx(h - setup.top - setup.bottom);
   const copy = live.cloneNode(true) as HTMLElement;
   copy.removeAttribute("contenteditable");
@@ -96,6 +107,8 @@ export async function measure(live: HTMLElement, sheet: HTMLElement, setup: Page
     const col = (r: DOMRect) => columnOf(rtl ? box.right - r.right : r.left - box.left, pitch);
     const top = sheet.getBoundingClientRect().top;
     const found: Layout["marks"] = [];
+    const inside: Layout["columns"] = [];
+    let shifts = 0;
     let reached = 0;
     let before: Leaf | null = null;
     mine.forEach((leaf, i) => {
@@ -124,13 +137,19 @@ export async function measure(live: HTMLElement, sheet: HTMLElement, setup: Page
           }
           // A page that starts right after an explicit break is marked by the break itself.
           const explicit = before && !before.text && (before.node as Element).matches(".doc-page-break") && k === first;
-          if (y !== null && !explicit) found.push({ page: k + 1, top: Math.round(y - top) });
+          if (y !== null && !explicit) {
+            const index = k + shifts;
+            if (index % n === 0) found.push({ page: pageOf(k, n, shifts), top: Math.round(y - top) });
+            else inside.push({ page: pageOf(k, n, shifts), column: (index % n) + 1, top: Math.round(y - top) });
+          }
         }
         reached = Math.max(reached, last);
+        // A page break ends the page, not only the column: the columns it leaves are skipped.
+        if (!leaf.text && (leaf.node as Element).matches(".doc-page-break")) shifts = shiftAfterBreak(last, n, shifts);
         before = leaf;
       }
     });
-    return { pages: reached + 1, marks: found };
+    return { pages: pageOf(reached, n, shifts), marks: found, columns: inside };
   } finally {
     copy.remove();
   }

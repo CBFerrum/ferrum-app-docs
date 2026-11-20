@@ -9,8 +9,9 @@
 // en-US, A4 elsewhere) written into it the first time an editor opens it (Docs.tsx, LiveDoc.tsx).
 
 import * as Y from "yjs";
-/** Page settings are a format 2 feature (compat.ts). */
+/** Page settings are a format 2 feature (compat.ts); text columns are format 5. */
 const PAGE_FORMAT = 2;
+export const COLUMNS_FORMAT = 5;
 
 export type Paper = "A4" | "Letter" | "Legal" | "A3" | "A5";
 export const PAPERS: Paper[] = ["A4", "Letter", "Legal", "A3", "A5"];
@@ -27,6 +28,10 @@ export interface PageSetup {
   left: number;
   /** A different header and footer on the first page. */
   differentFirst: boolean;
+  /** Text columns for the whole document (one, two or three); shown as one while editing, flowed in print and downloads. */
+  columns: 1 | 2 | 3;
+  /** The space between columns, in twips. */
+  columnGap: number;
 }
 
 export const TWIPS_PER_PX = 15;
@@ -34,8 +39,13 @@ export const MIN_MARGIN = 283; // 0.5 cm
 export const MAX_MARGIN = 4320; // 3 in
 /** The least room left for text, across and down (2 in). */
 export const MIN_TEXT = 2880;
+export const MIN_GAP = 283; // 0.5 cm
+export const MAX_GAP = 1440; // 1 in
+export const DEFAULT_GAP = 720;
+/** The least width a text column may have (1 in). */
+export const MIN_COLUMN = 1440;
 /** What a document with no page settings is: how it has always been exported. */
-export const LEGACY: PageSetup = { size: "A4", orientation: "portrait", top: 1134, right: 1134, bottom: 1134, left: 1134, differentFirst: false };
+export const LEGACY: PageSetup = { size: "A4", orientation: "portrait", top: 1134, right: 1134, bottom: 1134, left: 1134, differentFirst: false, columns: 1, columnGap: DEFAULT_GAP };
 
 export const PRESETS = {
   normal: { top: 1440, right: 1440, bottom: 1440, left: 1440 },
@@ -56,13 +66,25 @@ const int = (v: unknown, lo: number, hi: number): number | null => {
 export function cleanSetup(raw: Record<string, unknown>): PageSetup {
   const size = (PAPERS as string[]).includes(raw.size as string) ? (raw.size as Paper) : LEGACY.size;
   const orientation = raw.orientation === "landscape" ? "landscape" : "portrait";
-  const out: PageSetup = { size, orientation, top: LEGACY.top, right: LEGACY.right, bottom: LEGACY.bottom, left: LEGACY.left, differentFirst: raw.differentFirst === true };
+  const out: PageSetup = { size, orientation, top: LEGACY.top, right: LEGACY.right, bottom: LEGACY.bottom, left: LEGACY.left, differentFirst: raw.differentFirst === true, columns: 1, columnGap: DEFAULT_GAP };
   for (const side of ["top", "right", "bottom", "left"] as const) out[side] = int(raw[side], MIN_MARGIN, MAX_MARGIN) ?? LEGACY[side];
   // Margins that leave no room for text are the legacy ones.
   const [w, h] = dims(out);
   if (w - out.left - out.right < MIN_TEXT) (out.left = LEGACY.left), (out.right = LEGACY.right);
   if (h - out.top - out.bottom < MIN_TEXT) (out.top = LEGACY.top), (out.bottom = LEGACY.bottom);
+  // Two or three columns when stored so (a number or numeric text), else one; a gap within its bounds, else the default.
+  const n = Number(raw.columns);
+  out.columns = n === 2 || n === 3 ? n : 1;
+  out.columnGap = int(raw.columnGap, MIN_GAP, MAX_GAP) ?? DEFAULT_GAP;
+  // Columns that would leave under an inch of text are fewer.
+  while (out.columns > 1 && columnWidth(out) < MIN_COLUMN) out.columns = (out.columns - 1) as 1 | 2;
   return out;
+}
+
+/** The width of one text column, in twips: the text's width less the gaps, shared. */
+export function columnWidth(s: Pick<PageSetup, "size" | "orientation" | "left" | "right" | "columns" | "columnGap">): number {
+  const [w] = dims(s);
+  return Math.floor((w - s.left - s.right - (s.columns - 1) * s.columnGap) / s.columns);
 }
 
 /** The paper's width and height in twips, as it lies. */
@@ -84,12 +106,22 @@ export function readSetup(doc: Y.Doc): PageSetup {
 export const isUnset = (doc: Y.Doc) => pageMap(doc).size === 0;
 
 /** Writes a page setup (one change, so it is one undo step and one message to the others). */
-export function writeSetup(doc: Y.Doc, setup: PageSetup): void {
+export function writeSetup(doc: Y.Doc, setup: Omit<PageSetup, "columns" | "columnGap"> & Partial<Pick<PageSetup, "columns" | "columnGap">>): void {
   const clean = cleanSetup({ ...setup });
+  const { columns, columnGap, ...rest } = clean;
   doc.transact(() => {
     const m = pageMap(doc);
-    for (const [k, v] of Object.entries(clean)) if (m.get(k) !== v) m.set(k, v);
-    if (typeof m.get("format") !== "number" || (m.get("format") as number) < PAGE_FORMAT) m.set("format", PAGE_FORMAT);
+    for (const [k, v] of Object.entries(rest)) if (m.get(k) !== v) m.set(k, v);
+    // The columns' keys are there only when there are columns: one column leaves the document as it was.
+    if (columns > 1) {
+      if (m.get("columns") !== columns) m.set("columns", columns);
+      if (m.get("columnGap") !== columnGap) m.set("columnGap", columnGap);
+    } else {
+      m.delete("columns");
+      m.delete("columnGap");
+    }
+    const need = columns > 1 ? COLUMNS_FORMAT : PAGE_FORMAT;
+    if (typeof m.get("format") !== "number" || (m.get("format") as number) < need) m.set("format", need);
   });
 }
 

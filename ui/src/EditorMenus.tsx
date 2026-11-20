@@ -45,6 +45,7 @@ const ICONS: Record<BlockId, LucideIcon> = {
   image: ImagePlus,
   divider: Minus,
   pagebreak: FileText,
+  columnbreak: FileText,
   contents: TableOfContents,
   footnote: Footprints,
   date: Calendar,
@@ -82,6 +83,8 @@ export function runBlock(editor: Editor, id: BlockId, range: { from: number; to:
       return chain().setHorizontalRule().run();
     case "pagebreak":
       return chain().insertPageBreak().run();
+    case "columnbreak":
+      return chain().insertColumnBreak().run();
     case "contents":
       return chain().insertContents().run();
     case "footnote": {
@@ -194,7 +197,7 @@ export function Choices({ choices, index, listId, label, query, status }: { choi
 }
 
 function SlashMenu({ editor, open, listId, menu, pickImages }: { editor: Editor; open: Open; listId: string; menu: MutableRefObject<MenuApi>; pickImages: () => void }) {
-  const blocks = useMemo(() => findBlocks(open.query), [open.query]);
+  const blocks = useMemo(() => findBlocks(open.query).filter((b) => columns || b.id !== "columnbreak"), [open.query, columns]);
   const range = { from: open.from, to: open.to };
   const pick = (b: Block) => runBlock(editor, b.id, range, pickImages);
   useEffect(() => {
@@ -309,8 +312,11 @@ export function EditorMenus({
   listId,
   pickImages,
   onMentioned,
+  columns = false,
 }: {
   editor: Editor;
+  /** The document is in columns: a column break is offered. */
+  columns?: boolean;
   menu: MutableRefObject<MenuApi>;
   listId: string;
   pickImages: () => void;

@@ -63,6 +63,13 @@ export function usePrintStyle(doc: Y.Doc, setup: PageSetup, title: string): () =
   return () => build.current();
 }
 
+const sameLayout = (a: Layout, b: Layout) =>
+  a.pages === b.pages &&
+  a.marks.length === b.marks.length &&
+  a.marks.every((m, i) => m.top === b.marks[i]!.top && m.page === b.marks[i]!.page) &&
+  a.columns.length === b.columns.length &&
+  a.columns.every((c, i) => c.top === b.columns[i]!.top && c.page === b.columns[i]!.page && c.column === b.columns[i]!.column);
+
 /** The layout of the document as the printer will cut it. `marks`: also where each page starts on the
  *  sheet (only when the sheet is as wide as the paper). Null until measured. */
 export function usePageLayout(editor: Editor | null, sheet: RefObject<HTMLElement | null>, setup: PageSetup, marks: boolean, on: boolean): Layout | null {
@@ -79,7 +86,7 @@ export function usePageLayout(editor: Editor | null, sheet: RefObject<HTMLElemen
       void measure(editor.view.dom, el, setup, marks).then((l) => {
         if (!alive || mine !== run) return;
         if (!l) return void (timer = setTimeout(go, 300));
-        setLayout((old) => (old && old.pages === l.pages && old.marks.length === l.marks.length && old.marks.every((m, i) => m.top === l.marks[i]!.top && m.page === l.marks[i]!.page) ? old : l));
+        setLayout((old) => (old && sameLayout(old, l) ? old : l));
       });
     };
     const later = () => {

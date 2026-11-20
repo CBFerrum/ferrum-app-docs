@@ -20,6 +20,7 @@ export type BlockId =
   | "code"
   | "divider"
   | "pagebreak"
+  | "columnbreak"
   | "contents"
   | "footnote"
   | "image"
@@ -54,6 +55,8 @@ export const BLOCKS: Block[] = [
   { id: "image", get title() { return t("Image"); }, get hint() { return t("Upload a picture"); }, group: "Insert", keywords: ["picture", "photo", "img", "upload", "screenshot"] },
   { id: "divider", get title() { return t("Divider"); }, get hint() { return t("A line between sections"); }, group: "Insert", keywords: ["line", "rule", "hr", "separator", "break"] },
   { id: "pagebreak", get title() { return t("Page break"); }, get hint() { return t("Start the next page here"); }, group: "Insert", keywords: ["page", "new page", "break", "print"] },
+  // Only offered in a document in columns (EditorMenus.tsx).
+  { id: "columnbreak", get title() { return t("Column break"); }, get hint() { return t("Start the next column here"); }, group: "Insert", keywords: ["column", "break", "print"] },
   { id: "contents", get title() { return t("Table of contents"); }, get hint() { return t("List the headings, with links"); }, group: "Insert", keywords: ["toc", "outline", "index"] },
   { id: "footnote", get title() { return t("Footnote"); }, get hint() { return t("A numbered note at the end"); }, group: "Insert", keywords: ["note", "reference", "citation", "endnote"] },
   { id: "date", get title() { return t("Today's date"); }, get hint() { return t("Put today's date in the text"); }, group: "Insert", keywords: ["day", "time", "calendar", "now"] },

@@ -1380,6 +1380,8 @@ input.doc-title:focus {
 .doc-sheet-text {
   flex: 1 1 auto;
   min-inline-size: 0;
+  /* A document in columns is drawn one text column wide (LiveDoc.tsx sets --col-w). */
+  max-inline-size: var(--col-w, none);
 }
 .doc-sheet .doc-body {
   max-inline-size: none;
@@ -1524,6 +1526,56 @@ input.doc-title:focus {
   line-height: 16px;
   background: var(--surface);
   border-radius: var(--radius-sm);
+}
+
+/* Where the next column of a page starts: lighter than a page's rule (layout.ts). */
+.doc-column-rule {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  border-block-start: 1px dotted var(--border);
+  pointer-events: none;
+}
+.doc-column-rule::after {
+  content: attr(data-label);
+  position: absolute;
+  inset-inline-end: 8px;
+  inset-block-start: -9px;
+  padding: 0 6px;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  line-height: 16px;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+}
+
+/* A column break: a labelled rule while editing, a break in print (print.ts flows the columns). */
+.doc-column-break {
+  position: relative;
+  block-size: 0;
+  margin: 1.6em 0;
+  border-block-start: 1px dotted var(--border-strong);
+  break-after: column;
+}
+.doc-column-break::before {
+  content: attr(data-label);
+  position: absolute;
+  inset-block-start: -0.8em;
+  inset-inline-start: 50%;
+  padding: 0 10px;
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  white-space: nowrap;
+  background: var(--surface);
+  translate: -50% 0;
+}
+:root[dir="rtl"] .doc-column-break::before,
+[dir="rtl"] .doc-column-break::before {
+  translate: 50% 0;
+}
+.doc-column-break.ProseMirror-selectednode {
+  border-color: var(--primary);
 }
 
 /* An inserted table of contents. */
@@ -1769,11 +1821,13 @@ input.doc-title:focus {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  .doc-page-break {
+  .doc-page-break,
+  .doc-column-break {
     margin: 0;
     border: 0;
   }
-  .doc-page-break::before {
+  .doc-page-break::before,
+  .doc-column-break::before {
     display: none;
   }
   .doc-found,
@@ -1799,6 +1853,15 @@ input.doc-title:focus {
   break-after: column;
 }
 .doc-measure .doc-page-break::before {
+  display: none;
+}
+/* A column break ends a text column in the copy as it will in print. */
+.doc-measure .doc-column-break {
+  margin: 0;
+  border: 0;
+  break-after: column;
+}
+.doc-measure .doc-column-break::before {
   display: none;
 }
 /* A wide table scrolls on screen; as the printer lays it out it does not, and a scrolling box cannot be cut across pages. */

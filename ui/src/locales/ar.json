@@ -631,5 +631,15 @@
   "Paragraphs in this style keep their text and go back to plain {base}.": "تحتفظ الفقرات بهذا النمط بنصها وتعود إلى {base} عادي.",
   "text": "نص",
   "heading {n}": "عنوان {n}",
-  "Styles are changed while editing, not while suggesting": "تُغيَّر الأنماط أثناء التحرير لا أثناء الاقتراح"
+  "Styles are changed while editing, not while suggesting": "تُغيَّر الأنماط أثناء التحرير لا أثناء الاقتراح",
+  "Columns": "الأعمدة",
+  "Space between columns ({unit})": "المسافة بين الأعمدة ({unit})",
+  "Space between columns: between {min} and {max} {unit}": "المسافة بين الأعمدة: بين {min} و{max} {unit}",
+  "The page is too narrow for {n} columns with these margins": "الصفحة ضيقة جدًا لـ {n} أعمدة بهذه الهوامش",
+  "{n} columns, shown as one while you edit": "{n} أعمدة، تظهر كعمود واحد أثناء التحرير",
+  "Columns flow in print and downloads; here the text is one column wide": "تتدفق الأعمدة في الطباعة والتنزيلات؛ هنا يكون النص بعرض عمود واحد",
+  "Column {n}": "العمود {n}",
+  "Column break": "فاصل أعمدة",
+  "Start the next column here": "ابدأ العمود التالي من هنا",
+  "The page has columns this editor cannot keep (more than three, of different widths, or in a part of the document): the text is in one column.": "في الصفحة أعمدة لا يستطيع هذا المحرر الاحتفاظ بها (أكثر من ثلاثة، أو بعروض مختلفة، أو في جزء من المستند): النص في عمود واحد."
 }
