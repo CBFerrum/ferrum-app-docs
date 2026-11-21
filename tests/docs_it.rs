@@ -203,12 +203,12 @@ async fn named(failed: &mut Vec<&'static str>, name: &'static str, check: impl s
 /// The calls Docs made of Drive are receipts named as Docs'.
 async fn docs_calls_drive_through_the_gate(t: T, alice: Ctx, notes: Uuid) {
     t.k.run_action(&alice, "DocsTemplate", notes, "create_document", json!({"title": "Through the gate"})).await.unwrap();
-    let by_docs: i64 =
-        sqlx::query_scalar("select count(*) from logic_effect where tenant_id = $1 and capability = 'drive.drive_space.create_document' and caller = 'docs'")
-            .bind(t.tenant)
-            .fetch_one(&t.k.db.pool)
-            .await
-            .unwrap();
+    // The receipts are the workspace's: read inside its own transaction, as row security asks.
+    let mut tx = t.k.db.tenant_tx(t.tenant).await.unwrap();
+    let by_docs: i64 = sqlx::query_scalar("select count(*) from logic_effect where capability = 'drive.drive_space.create_document' and caller = 'docs'")
+        .fetch_one(&mut **tx)
+        .await
+        .unwrap();
     assert!(by_docs >= 1, "no receipt of Drive's create_document names Docs as its caller");
 }
 
