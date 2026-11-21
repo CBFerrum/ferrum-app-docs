@@ -247,17 +247,19 @@ async fn two_first_documents_at_once_make_one_space(t: T, notes: Uuid) {
     let frank = t.person("frank@acme.test", &["Docs User"]).await;
     let mut first = t.k.db.tenant_tx(t.tenant).await.unwrap();
     t.k.insert_tx(&frank, &mut first, "DriveSpace", obj(json!({}))).await.unwrap();
+    let holder: i32 = sqlx::query_scalar("select pg_backend_pid()").fetch_one(&mut *first).await.unwrap();
     let run = tokio::spawn({
         let (k, frank) = (t.k.clone(), frank.clone());
         async move { k.run_action(&frank, "DocsTemplate", notes, "create_document", json!({})).await }
     });
     let mut waited = 0;
     loop {
-        let blocked: i64 =
-            sqlx::query_scalar("select count(*) from pg_stat_activity where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0")
-                .fetch_one(&t.k.db.pool)
-                .await
-                .unwrap();
+        // Seen blocked by the open transaction, and by nothing else.
+        let blocked: i64 = sqlx::query_scalar("select count(*) from pg_stat_activity where datname = current_database() and $1 = any(pg_blocking_pids(pid))")
+            .bind(holder)
+            .fetch_one(&t.k.db.pool)
+            .await
+            .unwrap();
         if blocked > 0 {
             break;
         }
