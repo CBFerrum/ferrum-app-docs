@@ -14,6 +14,8 @@
     - {name: is_active, type: check, label: Active, default: true, in_list: true, in_filter: true, description: "Inactive templates leave the gallery"}
     - {name: sort_order, type: int, default: 100, min: 0, max: 100000, description: "Lower comes first in the gallery"}
   list: {columns: [name, category, is_active], sort: sort_order asc}
+  # A template is a plain master: nothing leaves, no money, nothing a person alone decides.
+  agent: {money: false, decides: false, sends: false}
   actions:
     - name: create_document
       label: New Document
@@ -22,6 +24,7 @@
         effect: transactional_action
         returns: {type: object, properties: {id: {type: string, format: uuid}, name: {type: string}}}
         completion: "A new document with the template's content is in the folder named, or in the caller's top folder"
+        agent: {money: false, destructive: false, decides: false}
       params:
         - {name: title, label: Title, description: "The template's name when empty; a taken name gets a number"}
         - {name: folder, label: Folder, description: "A Drive folder's id (Edit access); your top folder by default"}
