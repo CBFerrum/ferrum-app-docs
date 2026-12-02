@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.1
+
+The app now says what an agent's calls are (AG-4). Templates are plain records: nothing leaves, no money moves, nothing is destroyed and nothing is reserved for a person. New Document from a template changes records only. Package 0.1.2. No code or database change.
+
 ## 0.10.0
 
 Needs Drive 0.20.1 or later (a call through the platform's gate is the person's own there). `ui/dist` rebuilt with Ferrum-Frontend `c3ca74e`.
