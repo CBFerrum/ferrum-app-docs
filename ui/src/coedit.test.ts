@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as awarenessProtocol from "y-protocols/awareness";
 import * as syncProtocol from "y-protocols/sync";
 import * as Y from "yjs";
-import { resetBootstrap } from "@ferrum/client";
+import { cacheName, forgetCached, offlineEnv, pendingName, resetBootstrap } from "@ferrum/client";
 import { fakeBootstrap } from "@ferrum/testing";
 import { CoeditSession, type Keeper, type SocketLike, backoff, browserKeeper, othersIn, socketUrl } from "./coedit";
+import { type DeviceCopy, type DeviceStore, openedFrom } from "./kept";
 import { statusText } from "./LiveDoc";
 
 /** A socket the test drives: what the page sent, and the server's side of the conversation. */
@@ -347,5 +348,136 @@ describe("where unsaved changes wait", () => {
     expect(browserKeeper(make)).toBeNull();
     delete (globalThis as { __FERRUM_BOOTSTRAP__?: unknown }).__FERRUM_BOOTSTRAP__;
     resetBootstrap();
+  });
+});
+
+/** A device's kept documents, in memory. */
+function memoryDevice(initial: Record<string, DeviceCopy> = {}): DeviceStore & { copies: Map<string, DeviceCopy> } {
+  const copies = new Map(Object.entries(initial));
+  return {
+    copies,
+    load: async (id) => copies.get(id) ?? null,
+    save: async (id, copy) => void copies.set(id, copy),
+    drop: async (id) => void copies.delete(id),
+    list: async () => [...copies].map(([id, c]) => ({ id, title: c.info.name, at: c.at })),
+  };
+}
+
+const INFO = { id: "d1", name: "Plan.fdoc", kind: "file" as const, parent: "root", modified_at: "2026-11-01T10:00:00Z", permission: "Edit" };
+const copyOf = (doc: Y.Doc, access: "read" | "write" = "write"): DeviceCopy => ({ state: Y.encodeStateAsUpdate(doc), access, me: ready.user, info: INFO, at: 1 });
+
+describe("documents kept on this device", () => {
+  let sockets: FakeSocket[];
+  let session: CoeditSession;
+  beforeEach(() => {
+    sockets = [];
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    session?.destroy();
+    vi.useRealTimers();
+  });
+  /** Connects as the server would: ready, its step 1, its answer to the page's step 1. */
+  const connect = (ws: FakeSocket, srv: ReturnType<typeof server>) => {
+    ws.open();
+    ws.text(ready);
+    ws.binary(srv.step1());
+    for (const a of srv.take(ws.binaries())) ws.binary(a);
+  };
+  const open = (device: DeviceStore | null) => {
+    session = new CoeditSession(
+      "ws://erp.test/ws/docs/drive/d1",
+      () => "token-1",
+      (url) => {
+        const sock = new FakeSocket(url);
+        sockets.push(sock);
+        return sock;
+      },
+      null,
+      device ? { store: device, id: "d1" } : null,
+    );
+  };
+
+  it("a_kept_document_opens_offline_and_merges_on_reconnect", async () => {
+    const was = new Y.Doc();
+    was.getText("t").insert(0, "kept text");
+    open(memoryDevice({ d1: copyOf(was) }));
+    // No connection: the socket never opens, and the document is there anyway, as the person last had it.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.state).toMatchObject({ loaded: true, fromDevice: true, online: false, access: "write" });
+    expect(words(session.doc)).toBe("kept text");
+    session.doc.getText("t").insert(9, " and typed offline");
+    expect(session.state.unsaved).toBe(true);
+    expect(statusText(session.state, session.keeps)).toContain("Offline");
+    // The server has moved on meanwhile; the connection comes back and both merge.
+    const theirs = new Y.Doc();
+    Y.applyUpdate(theirs, Y.encodeStateAsUpdate(was));
+    theirs.getText("t").insert(0, "server first. ");
+    const ws = sockets[0]!;
+    connect(ws, server(theirs));
+    expect(session.state.fromDevice).toBe(false);
+    expect(words(session.doc)).toBe(words(theirs));
+    expect(words(theirs)).toContain("server first. ");
+    expect(words(theirs)).toContain(" and typed offline");
+  });
+
+  it("opens from the server alone, and keeps the device's copy as it changes, when the document is kept", async () => {
+    const was = new Y.Doc();
+    was.getText("t").insert(0, "one");
+    const device = memoryDevice({ d1: copyOf(was) });
+    open(device);
+    const srv = new Y.Doc();
+    Y.applyUpdate(srv, Y.encodeStateAsUpdate(was));
+    srv.getText("t").insert(3, " two");
+    connect(sockets[0]!, server(srv));
+    await vi.advanceTimersByTimeAsync(2000);
+    const kept = new Y.Doc();
+    Y.applyUpdate(kept, device.copies.get("d1")!.state);
+    expect(words(kept), "each visit refreshes the copy").toBe("one two");
+  });
+
+  it("keeps nothing of a document the person did not keep, and keeps it when asked, once it is open", async () => {
+    const device = memoryDevice();
+    open(device);
+    session.setInfo(INFO);
+    await expect(session.keepOnDevice(true), "not open yet").rejects.toThrow();
+    const srv = new Y.Doc();
+    srv.getText("t").insert(0, "hello");
+    connect(sockets[0]!, server(srv));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(device.copies.size, "typing in a document not kept keeps nothing").toBe(0);
+    await session.keepOnDevice(true);
+    expect(session.kept).toBe(true);
+    expect(device.copies.get("d1")!.info.name).toBe("Plan.fdoc");
+    await session.keepOnDevice(false);
+    expect(device.copies.size).toBe(0);
+    expect(session.kept).toBe(false);
+  });
+
+  it("an_unkept_document_says_it_needs_a_connection", () => {
+    const offline = { data: undefined, paused: true, networkError: false };
+    expect(openedFrom(offline, null)).toBe("needs connection");
+    expect(openedFrom(offline, undefined), "the device has not been asked yet").toBe("waiting");
+    expect(openedFrom({ data: undefined, paused: false, networkError: true }, null)).toBe("needs connection");
+    expect(openedFrom(offline, copyOf(new Y.Doc()))).toBe("device");
+    // Online and waiting for the server's answer, or answered: nothing changes.
+    expect(openedFrom({ data: undefined, paused: false, networkError: false }, null)).toBe("waiting");
+    expect(openedFrom({ data: INFO, paused: false, networkError: false }, copyOf(new Y.Doc()))).toBe("server");
+  });
+
+  it("kept_documents_go_at_sign_out_but_unsaved_text_stays", async () => {
+    (globalThis as { __FERRUM_BOOTSTRAP__?: unknown }).__FERRUM_BOOTSTRAP__ = fakeBootstrap({
+      offline: { allowed: true, until: new Date(Date.now() + 3_600_000).toISOString(), hours: 72, key: "k1", person: "p1" },
+    } as never);
+    resetBootstrap();
+    const env = offlineEnv();
+    const kept = cacheName(env, "docs", "doc.d1")!;
+    const unsaved = pendingName(env, "docs", "unsaved")!;
+    expect(kept).toBe("ferrum.offline.test.docs.k1.doc.d1");
+    const databases = new Set([kept, unsaved]);
+    const idb = { databases: async () => [...databases].map((name) => ({ name })), deleteDatabase: (name: string) => (databases.delete(name), {} as IDBOpenDBRequest) };
+    const gone = await forgetCached(env, idb);
+    expect(gone).toContain(kept);
+    expect([...databases], "unsaved text is for its person until they choose").toEqual([unsaved]);
   });
 });

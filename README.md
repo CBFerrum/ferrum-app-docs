@@ -7,7 +7,7 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-0.9.0-2f5bea?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.10.0-2f5bea?style=flat-square)](CHANGELOG.md)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue?style=flat-square)](LICENSE)
 [![Ferrum platform](https://img.shields.io/badge/runs%20on-Ferrum-2f5bea?style=flat-square)](https://github.com/CBFerrum/Ferrum)
 [![CI](https://github.com/CBFerrum/ferrum-app-docs/actions/workflows/ci.yml/badge.svg)](https://github.com/CBFerrum/ferrum-app-docs/actions/workflows/ci.yml)
@@ -38,10 +38,10 @@ Ferrum Docs is for teams that want what Google Docs or Word on the web give them
 
 | | |
 |---|---|
-| 📦 **Version** | 0.9.0 |
+| 📦 **Version** | 0.10.0 |
 | 🖥️ **Kind** | Its own interface at `/docs/`, with the editor at `/docs/d/{file}` |
 | ➕ **What it adds** | 1 entity (Document Template), 2 roles, 6 starting templates, 1 launcher app, a Create menu entry, an assistant that knows its pages |
-| 🧱 **Depends on** | Drive `>=0.7`. Docs is in Drive's Workspace family and installs with it |
+| 🧱 **Depends on** | Drive `>=0.20.1`. Docs is in Drive's Workspace family and installs with it |
 | 🤝 **Works with** | Drive (sharing, versions, trash, search), Sheets, Slides and PDF in the same family, any app that uses Drive's pick and share intents |
 | 🌍 **Languages** | English, Arabic, Hindi |
 | 🧪 **Tests** | 3 Rust test functions and 192 interface tests, counted from the source |
@@ -279,7 +279,7 @@ There are no reports, print formats or scheduled jobs.
 
 | With | How | Needs |
 |---|---|---|
-| Drive | Documents are Drive's live documents; sharing, versions, trash, quotas and search are Drive's | Drive `>=0.7` |
+| Drive | Documents are Drive's live documents; sharing, versions, trash, quotas and search are Drive's. Templates reach it through four declared operations (the install screen lists them), as the person | Drive `>=0.20.1` |
 | The bar's search and `@` mentions | People, records and documents found by the platform's search | Nothing |
 | Notifications | A person mentioned or replied to in a comment is told | Nothing |
 | Word and Google Docs | Paste, `.docx` import and export | Nothing |

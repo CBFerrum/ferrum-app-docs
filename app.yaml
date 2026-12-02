@@ -1,6 +1,6 @@
 id: docs
 name: Docs
-version: 0.9.0
+version: 0.10.0
 publisher: cbferrum
 summary: "Documents people write together: a home for them, templates, search by what they say, and AI agents that draft and add to them"
 description: README.md
@@ -10,7 +10,7 @@ homepage: https://github.com/CBFerrum/ferrum-app-docs
 support: https://github.com/CBFerrum/ferrum-app-docs/issues
 runtime: native
 requires:
-  drive: ">=0.7"
+  drive: ">=0.20.1"
 # In Drive's family, Workspace (Ferrum docs/plan/apps-ui.md §11.5): Docs has an interface of its
 # own and draws Drive's navigation; it installs with Drive and goes before it.
 parent: drive
@@ -27,6 +27,8 @@ contributes:
       description: Documents people write together
       icon: file-text
       color: "#2f5bea"
+      # Documents a person keeps on their device open without a connection, so Docs may be installed on a phone.
+      installable: true
       roles: [Docs User, Docs Manager]
   shell.create:
     - {id: document, label: Document, path: docs/new}

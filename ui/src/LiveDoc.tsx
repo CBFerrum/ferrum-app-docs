@@ -10,7 +10,7 @@ import { CollaborationCaret } from "@tiptap/extension-collaboration-caret";
 import { CharacterCount, Placeholder } from "@tiptap/extensions";
 import { getSchema } from "@tiptap/core";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
-import { ArrowLeft, TableOfContents } from "lucide-react";
+import { ArrowLeft, HardDriveDownload, TableOfContents } from "lucide-react";
 import { Search } from "lucide-react";
 import { type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, Suspense, lazy, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Link, useBlocker, useLocation, useNavigate, useParams } from "react-router";
@@ -34,6 +34,7 @@ import { NewerFormat } from "./NewerFormat";
 import { LinkCard, LinkPanel } from "./LinkTools";
 import { PageRegion } from "./PageRegions";
 import { StatusBar } from "./StatusBar";
+import { type DeviceCopy, KeptFull, MAX_KEPT, deviceStore, openedFrom } from "./kept";
 import { dims, isUnset, paperFor, PRESETS, toPx, unitFor, writeSetup } from "./page";
 import { goTo, insertFootnoteAndJump } from "./pages";
 import { headingByAnchor, targetOf } from "./links";
@@ -70,9 +71,10 @@ function inOtherField(target: EventTarget | null): boolean {
 
 /** What the bar says about the document's connection and saving; `keeps`: the browser keeps
  *  unsaved changes beyond this tab. */
-export function statusText(s: Pick<CoeditState, "online" | "loaded" | "unsaved" | "closed">, keeps = false): string {
+export function statusText(s: Pick<CoeditState, "online" | "loaded" | "unsaved" | "closed"> & { fromDevice?: boolean }, keeps = false): string {
   if (s.closed) return t("Not connected");
   if (!s.loaded) return t("Opening…");
+  if (!s.online && s.fromDevice && !s.unsaved) return t("Opened from this device: reconnecting…");
   if (!s.online) return s.unsaved ? (keeps ? t("Offline: your changes are kept in this browser until the connection is back") : t("Offline: your changes are kept in this tab until the connection is back")) : t("Reconnecting…");
   return s.unsaved ? t("Saving…") : t("Saved");
 }
@@ -89,10 +91,15 @@ export function saveState(s: Pick<CoeditState, "online" | "loaded" | "unsaved" |
 export function LiveDocPage() {
   const { file } = useParams();
   const [session, setSession] = useState<CoeditSession | null>(null);
+  // What this device keeps of the document, once asked (undefined until then).
+  const [copy, setCopy] = useState<DeviceCopy | null | undefined>(undefined);
   useEffect(() => {
     if (!file) return;
+    const store = deviceStore();
+    setCopy(undefined);
+    void (store ? store.load(file).catch(() => null) : Promise.resolve(null)).then(setCopy);
     // The socket's handshake carries the browser's session cookie.
-    const s = new CoeditSession(socketUrl("drive", file), () => null);
+    const s = new CoeditSession(socketUrl("drive", file), () => null, undefined, undefined, store ? { store, id: file } : null);
     setSession(s);
     return () => {
       setSession(null);
@@ -104,7 +111,19 @@ export function LiveDocPage() {
     queryFn: ({ signal }) => api.get<ItemInfo>("/api/app/drive/item_info", { item: file }, signal),
     retry: false,
   });
-  if (info.error) {
+  // The server cannot be asked (no network: the query waits for it, or the answer is that nobody is there): the device's
+  // copy of the document stands in for what Drive would say of it, or the person is told it needs a connection.
+  const unreachable = info.error instanceof ApiError && (info.error.status === 0 || info.error.status >= 502);
+  const opened = openedFrom({ data: info.data, paused: info.fetchStatus === "paused", networkError: unreachable }, copy);
+  if (opened === "needs connection") {
+    return (
+      <StatePanel kind="offline" title={t("This document needs a connection")} action={<Link to="/">{t("Go to Docs")}</Link>}>
+        {t("Documents you keep on this device open without one. Open it once with a connection and choose Keep on this device.")}
+      </StatePanel>
+    );
+  }
+  if (opened === "device" && copy && file && session) return <LiveDoc key={file} file={file} session={session} info={copy.info} />;
+  if (info.error && !unreachable) {
     return (
       <StatePanel
         kind={info.error instanceof ApiError && info.error.status === 403 ? "denied" : "failed"}
@@ -119,10 +138,41 @@ export function LiveDocPage() {
   return <LiveDoc key={file} file={file} session={session} info={info.data} />;
 }
 
+/** The button that keeps the document on this device (or lets it go): documents kept open without a connection. */
+function KeepButton({ session, state }: { session: CoeditSession; state: CoeditState }) {
+  const [busy, setBusy] = useState(false);
+  const [kept, setKept] = useState(session.kept);
+  // The copy is found a moment after the session starts.
+  useEffect(() => {
+    const timer = setInterval(() => setKept(session.kept), 500);
+    return () => clearInterval(timer);
+  }, [session]);
+  if (!deviceStore()) return null;
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      await session.keepOnDevice(!kept);
+      setKept(!kept);
+      toast(kept ? t("This document is no longer kept on this device") : t("This document opens on this device without a connection"));
+    } catch (e) {
+      toast(e instanceof KeptFull ? t("This device keeps up to {n} documents. Let one go first.", { n: MAX_KEPT }) : errorMessage(e), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Button size="sm" aria-pressed={kept} disabled={busy || !state.loaded || state.fromDevice} onClick={() => void toggle()} title={t("Open this document without a connection, on this device only")}>
+      <HardDriveDownload size={16} aria-hidden /> {t("Keep on this device")}
+    </Button>
+  );
+}
+
 function LiveDoc({ file, session, info }: { file: string; session: CoeditSession; info: ItemInfo }) {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const state = useSyncExternalStore(session.subscribe, session.getState);
+  // What a device keeps with the document: its name and what the person may do with it.
+  useEffect(() => session.setInfo(info), [session, info]);
   const here = useHere(session);
   const space = useQuery({
     queryKey: ["drive", "space"],
@@ -551,6 +601,7 @@ function LiveDoc({ file, session, info }: { file: string; session: CoeditSession
         {state.loaded && state.access === "read" && <Badge>{t("View only")}</Badge>}
         <People people={here} />
         <div className="doc-bar-end">
+          <KeepButton session={session} state={state} />
           <Button size="sm" aria-pressed={contents} onClick={() => showContents(!contents)} title={t("Contents: the headings, to jump to")}>
             <TableOfContents size={16} aria-hidden /> {t("Contents")}
           </Button>

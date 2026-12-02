@@ -1,8 +1,14 @@
 package: docs
-version: 0.1.0
+version: 0.1.1
 label: Docs
 description: Documents people write together - a home for them, templates to start from, search by what they say, and AI agents that draft and add to them. The documents are Drive's (edited live, shared and versioned there).
 depends: [core, drive]
+# Drive's operations Docs calls through the platform's gate (src/templates.rs), at the versions it was built for.
+uses:
+  - {capability: drive.drive_space.list, version: ">=0.3.1, <0.5"}
+  - {capability: drive.drive_space.create, version: ">=0.3.1, <0.5"}
+  - {capability: drive.drive_space.read_document, version: ">=0.3.1, <0.5"}
+  - {capability: drive.drive_space.create_document, version: ">=0.3.1, <0.5"}
 
 modules:
   - name: docs

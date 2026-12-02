@@ -1,8 +1,9 @@
 # Docs
 
-Documents people write together, over Drive's documents edited live (`.fdoc` files, Drive 0.7 or
+Documents people write together, over Drive's documents edited live (`.fdoc` files, Drive 0.20.1 or
 later). Docs adds templates and, in the web app, a home for documents; the documents, who may open
-them, their versions and sharing are Drive's (see Drive's README, "Live documents").
+them, their versions and sharing are Drive's (see Drive's README, "Live documents"). Templates call Drive's `list`, `create`,
+`read_document` and `create_document` on a Drive Space through the platform's gate, as Docs for the person (the package's `uses`).
 
 ## Roles
 

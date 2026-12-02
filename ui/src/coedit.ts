@@ -14,6 +14,8 @@ import * as awarenessProtocol from "y-protocols/awareness";
 import * as syncProtocol from "y-protocols/sync";
 import * as Y from "yjs";
 import { offlineEnv, pendingName, t as tr } from "@ferrum/client";
+import type { DeviceStore } from "./kept";
+import type { ItemInfo } from "./livedocs";
 
 export type Access = "read" | "write";
 
@@ -39,6 +41,8 @@ export interface CoeditState {
   /** The browser failed to keep this tab's unsaved changes the last time it tried (its storage
    *  is full or refused): until it manages again, they live in this tab only. */
   keepFailed: boolean;
+  /** Shown from this device's copy: the server has not answered yet this visit (or cannot). */
+  fromDevice: boolean;
 }
 
 /** The parts of a WebSocket the session uses (tests give their own). */
@@ -166,7 +170,7 @@ export function backoff(attempt: number, random = Math.random): number {
 export class CoeditSession {
   readonly doc = new Y.Doc();
   readonly awareness = new awarenessProtocol.Awareness(this.doc);
-  state: CoeditState = { online: false, loaded: false, access: null, me: null, unsaved: false, error: null, closed: false, keepFailed: false };
+  state: CoeditState = { online: false, loaded: false, access: null, me: null, unsaved: false, error: null, closed: false, keepFailed: false, fromDevice: false };
   private ws: SocketLike | null = null;
   private listeners = new Set<() => void>();
   private attempt = 0;
@@ -182,6 +186,10 @@ export class CoeditSession {
   private keepKey: string | null = null;
   private keepTimer: ReturnType<typeof setTimeout> | undefined;
   private restored = false;
+  /** The document is one the person keeps on this device: its copy is refreshed as it changes. */
+  private deviceKept = false;
+  private deviceTimer: ReturnType<typeof setTimeout> | undefined;
+  private deviceInfo: ItemInfo | null = null;
   /** Whether unsaved changes outlive this tab: the browser keeps them, as long as it manages to. */
   get keeps(): boolean {
     return this.keeper !== null && !this.state.keepFailed;
@@ -194,6 +202,8 @@ export class CoeditSession {
     private readonly token: () => string | null | undefined,
     private readonly open: (url: string) => SocketLike = (u) => new WebSocket(u) as unknown as SocketLike,
     private readonly keeper: Keeper | null = browserKeeper(),
+    /** Where documents kept on this device are, and this document's id there. */
+    private readonly device: { store: DeviceStore; id: string } | null = null,
   ) {
     this.doc.on("update", this.onUpdate);
     this.awareness.on("update", this.onAwareness);
@@ -204,6 +214,80 @@ export class CoeditSession {
       document.addEventListener("visibilitychange", this.onVisible);
     }
     this.connect();
+    void this.openFromDevice();
+  }
+
+  /** Whether this document is kept on this device. */
+  get kept(): boolean {
+    return this.deviceKept;
+  }
+
+  /** What Drive said of the file, for the copy kept on this device (its name, what the person may do). */
+  setInfo(info: ItemInfo) {
+    this.deviceInfo = info;
+    if (this.deviceKept) this.keepCopySoon();
+  }
+
+  /** The device's copy, when there is one and the server was not quicker: the document opens and can be edited, the
+   *  changes typed meanwhile are kept as unsaved ones are, and the server's answer merges with them as ever. */
+  private async openFromDevice() {
+    const d = this.device;
+    if (!d) return;
+    let copy;
+    try {
+      copy = await d.store.load(d.id);
+    } catch {
+      return;
+    }
+    if (!copy || this.stopped) return;
+    this.deviceKept = true;
+    this.deviceInfo = copy.info;
+    if (this.state.loaded) {
+      // The server was quicker: this visit still refreshes the copy.
+      this.keepCopySoon();
+      return;
+    }
+    try {
+      // Not this session's change to send: the server has all of it.
+      Y.applyUpdate(this.doc, copy.state, this);
+    } catch {
+      // Damaged: let it go; the server's copy opens as for anyone.
+      this.deviceKept = false;
+      void d.store.drop(d.id).catch(() => undefined);
+      return;
+    }
+    this.keepKey ??= `${this.url}|${copy.me.id}`;
+    this.set({ loaded: true, fromDevice: true, access: this.state.access ?? copy.access, me: this.state.me ?? copy.me });
+    // What was typed here and never stored comes back as it does after a closed tab.
+    void this.restore(this.state.access ?? copy.access);
+  }
+
+  /** Keeps the document on this device, or lets it go. A device that may keep no more says so (KeptFull). */
+  async keepOnDevice(on: boolean): Promise<void> {
+    const d = this.device;
+    if (!d) throw new Error("nothing may be kept on this device now");
+    if (!on) {
+      clearTimeout(this.deviceTimer);
+      this.deviceKept = false;
+      await d.store.drop(d.id);
+      return;
+    }
+    await this.saveCopy();
+    this.deviceKept = true;
+  }
+
+  private keepCopySoon() {
+    if (!this.device || !this.deviceKept) return;
+    clearTimeout(this.deviceTimer);
+    this.deviceTimer = setTimeout(() => void this.saveCopy().catch(() => undefined), 1500);
+  }
+
+  private async saveCopy() {
+    const d = this.device;
+    const { me, access, loaded } = this.state;
+    // A copy is made of what the server gave (or what the device already had), by someone the server knows.
+    if (!d || !this.deviceInfo || !me || !access || !loaded) throw new Error("the document is not open yet");
+    await d.store.save(d.id, { state: Y.encodeStateAsUpdate(this.doc), access, me, info: this.deviceInfo, at: Date.now() });
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -413,8 +497,10 @@ export class CoeditSession {
         this.sent++;
         this.dirty = false;
         this.set({});
-      } else if (kind === syncProtocol.messageYjsSyncStep2 && !this.state.loaded) {
-        this.set({ loaded: true });
+      } else if (kind === syncProtocol.messageYjsSyncStep2 && (!this.state.loaded || this.state.fromDevice)) {
+        this.set({ loaded: true, fromDevice: false });
+        // Each visit refreshes the copy a device keeps.
+        this.keepCopySoon();
       }
     } else if (type === AWARENESS) {
       awarenessProtocol.applyAwarenessUpdate(this.awareness, decoding.readVarUint8Array(decoder), this);
@@ -430,6 +516,7 @@ export class CoeditSession {
     else this.dirty = true;
     this.set({});
     this.keepSoon();
+    this.keepCopySoon();
   };
 
   /** Only this tab's own state goes out: others' arrive from the server, and time out there. */
@@ -468,9 +555,12 @@ export class CoeditSession {
   destroy() {
     if (this.stopped) return;
     this.keepNow();
+    // The copy a device keeps is as the last change left it.
+    if (this.deviceKept && this.state.loaded) void this.saveCopy().catch(() => undefined);
     this.leaveAwareness();
     this.stopped = true;
     clearTimeout(this.keepTimer);
+    clearTimeout(this.deviceTimer);
     clearTimeout(this.retryTimer);
     clearInterval(this.pingTimer);
     if (typeof window !== "undefined") {
