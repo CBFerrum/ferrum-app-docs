@@ -3,7 +3,8 @@
 // imported, so the menu's items are drawn on their own. The toolbar is not drawn for a reader at all, so there is no
 // disabled menu to draw: a person who may not edit never reaches these items.)
 
-import { renderToStaticMarkup } from "react-dom/server";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import * as Y from "yjs";
 import { Editor } from "@tiptap/core";
@@ -17,18 +18,26 @@ const styles: DocStyle[] = [{ id: "clause", name: "Legal clause", base: "p" }, {
 
 function draw(list: DocStyle[], current: string | null): string {
   const e = new Editor({ extensions: documentExtensions("f") });
-  const html = renderToStaticMarkup(
-    <DropdownMenu open>
-      <DropdownMenuTrigger>x</DropdownMenuTrigger>
-      <DropdownMenuContent>
-        <DropdownMenuRadioGroup value="p">
-          <NamedStyleItems styles={list} current={current} suggesting={false} doc={new Y.Doc()} editor={e} onDialog={() => undefined} />
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>,
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  flushSync(() =>
+    root.render(
+      <DropdownMenu open modal={false}>
+        <DropdownMenuTrigger>x</DropdownMenuTrigger>
+        <DropdownMenuContent>
+          <DropdownMenuRadioGroup value="p">
+            <NamedStyleItems styles={list} current={current} suggesting={false} doc={new Y.Doc()} editor={e} onDialog={() => undefined} />
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>,
+    ),
   );
+  const text = document.body.textContent ?? "";
+  root.unmount();
+  host.remove();
   e.destroy();
-  return html;
+  return text;
 }
 
 describe("the style menu", () => {

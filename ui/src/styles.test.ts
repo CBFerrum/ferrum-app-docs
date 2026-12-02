@@ -2,10 +2,11 @@
 import { Editor } from "@tiptap/core";
 import { Collaboration } from "@tiptap/extension-collaboration";
 import { describe, expect, it } from "vitest";
+import { yUndoPluginKey } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
 import { formatOf, readFormat } from "./compat";
 import { documentExtensions } from "./schema";
-import { type DocStyle, MAX_STYLES, cleanStyle, cleanStyleId, idFromName, namedStyleCommands, readStyles, refusal, removeStyle, stylesMap, styleCss, together, writeStyle } from "./styles";
+import { type DocStyle, MAX_STYLES, cleanStyle, cleanStyleId, idFromName, namedStyleCommands, readStyles, refusal, removeStyle, stylesMap, styleCss, together, undoStylesToo, writeStyle } from "./styles";
 
 const style = (id: string, name: string, more: Partial<DocStyle> = {}): DocStyle => ({ id, name, base: "p", ...more });
 
@@ -14,6 +15,7 @@ function edit(html: string) {
   const doc = new Y.Doc();
   const e = new Editor({ extensions: [...documentExtensions("f"), namedStyleCommands(() => readStyles(doc)), Collaboration.configure({ document: doc, field: "default" })] });
   e.commands.setContent(html);
+  undoStylesToo(e, doc);
   return { doc, e };
 }
 
@@ -100,6 +102,8 @@ describe("applying and deleting styles", () => {
       return n;
     };
     expect(named()).toBe(3);
+    // Not merged with what was just typed into the one step the undo takes back.
+    yUndoPluginKey.getState(e.state)!.undoManager.stopCapturing();
     together(doc, () => {
       e.commands.clearNamedStyle("note");
       removeStyle(doc, "note");

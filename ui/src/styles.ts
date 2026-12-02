@@ -5,7 +5,7 @@
 // (compat.ts). Nothing in the database: this is typing's path, the shared document over `/ws/docs`.
 
 import { type Editor, Extension } from "@tiptap/core";
-import { ySyncPluginKey } from "@tiptap/y-tiptap";
+import { yUndoPluginKey, ySyncPluginKey } from "@tiptap/y-tiptap";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import * as Y from "yjs";
 import { stamp } from "./compat";
@@ -105,6 +105,13 @@ export function refusal(styles: DocStyle[], s: Pick<DocStyle, "id" | "name">): "
  *  (the shared document's undo tracks what the editor's own sync writes). */
 export function together(doc: Y.Doc, fn: () => void): void {
   doc.transact(fn, ySyncPluginKey);
+}
+
+/** Makes the editor's undo take back changes to the styles map too (it covers the text alone otherwise), so that undoing the
+ *  deletion of a style brings the style back with the paragraphs that name it. Does nothing for an editor not bound to a shared document. */
+export function undoStylesToo(editor: Editor, doc: Y.Doc): void {
+  const manager = yUndoPluginKey.getState(editor.state)?.undoManager;
+  manager?.addToScope(stylesMap(doc));
 }
 
 /** Writes one style (one change, so one undo step and one message to the others) and raises the document to format 4. */
@@ -257,7 +264,17 @@ export const namedStyleCommands = (styles: () => DocStyle[]) =>
         setNamedStyle:
           (id) =>
           ({ chain }) => {
-            if (id === null) return chain().updateAttributes("paragraph", { styleId: null }).updateAttributes("heading", { styleId: null }).run();
+            if (id === null) {
+              // Off every block the selection touches.
+              return chain()
+                .command(({ tr, state }) => {
+                  state.doc.nodesBetween(state.selection.from, state.selection.to, (node, pos) => {
+                    if (node.isTextblock && node.attrs.styleId != null) tr.setNodeMarkup(pos, undefined, { ...node.attrs, styleId: null });
+                  });
+                  return true;
+                })
+                .run();
+            }
             const style = styles().find((s) => s.id === id);
             if (!style) return false;
             const own = { ...OWN, styleId: id };

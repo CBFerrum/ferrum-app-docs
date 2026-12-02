@@ -196,7 +196,7 @@ export function Choices({ choices, index, listId, label, query, status }: { choi
   );
 }
 
-function SlashMenu({ editor, open, listId, menu, pickImages }: { editor: Editor; open: Open; listId: string; menu: MutableRefObject<MenuApi>; pickImages: () => void }) {
+function SlashMenu({ editor, open, listId, menu, pickImages, columns }: { editor: Editor; open: Open; listId: string; menu: MutableRefObject<MenuApi>; pickImages: () => void; columns: boolean }) {
   const blocks = useMemo(() => findBlocks(open.query).filter((b) => columns || b.id !== "columnbreak"), [open.query, columns]);
   const range = { from: open.from, to: open.to };
   const pick = (b: Block) => runBlock(editor, b.id, range, pickImages);
@@ -332,7 +332,7 @@ export function EditorMenus({
   });
   if (!open) return null;
   return open.char === "/" ? (
-    <SlashMenu editor={editor} open={open} listId={listId} menu={menu} pickImages={pickImages} />
+    <SlashMenu editor={editor} open={open} listId={listId} menu={menu} pickImages={pickImages} columns={columns} />
   ) : (
     <MentionMenu editor={editor} open={open} listId={listId} menu={menu} onMentioned={onMentioned} />
   );

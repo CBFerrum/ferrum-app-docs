@@ -39,7 +39,7 @@ import { columnWidth, dims, isUnset, paperFor, PRESETS, toPx, unitFor, writeSetu
 import { goTo, insertFootnoteAndJump } from "./pages";
 import { headingByAnchor, targetOf } from "./links";
 import { usePageLayout, usePageSetup, usePrintStyle } from "./usePages";
-import { namedStyleCommands, readStyles, useDocStyles, useStyleList } from "./styles";
+import { namedStyleCommands, readStyles, undoStylesToo, useDocStyles, useStyleList } from "./styles";
 import { addImages, uploadImage } from "./upload";
 import { type ItemInfo, allows, docTitle } from "./livedocs";
 import { openMention } from "./mention";
@@ -352,6 +352,10 @@ function LiveDoc({ file, session, info }: { file: string; session: CoeditSession
   useEffect(() => {
     if (editor && editor.isEditable !== editable) editor.setEditable(editable);
   }, [editor, editable]);
+  // Undo takes back a change to the styles together with the paragraphs it touched.
+  useEffect(() => {
+    if (editor && ready) undoStylesToo(editor, session.doc);
+  }, [editor, ready, session.doc]);
   useEffect(() => {
     if (editor && ready && state.me) editor.commands.updateUser({ name: state.me.name, color: state.me.color });
   }, [editor, ready, state.me]);
