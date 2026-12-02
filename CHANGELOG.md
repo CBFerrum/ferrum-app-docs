@@ -1,13 +1,13 @@
 # Changelog
 
-## 0.9.1
+## 0.10.0
 
-Needs Drive 0.20.1 or later (a call through the platform's gate is the person's own there).
+Needs Drive 0.20.1 or later (a call through the platform's gate is the person's own there). `ui/dist` rebuilt with Ferrum-Frontend `c3ca74e`.
 
-- **Docs reaches Drive through the gate.** Templates find or make the person's space, read a source document and make the new document by four of Drive's declared operations (`list`, `create`, `read_document`, `create_document` on a Drive Space), called as Docs for the person in the template's own transaction: the install screen lists them as what Docs uses, an upgrade of Drive is checked against them, and a template refused after its source was read leaves nothing of that read. Before, Docs called Drive's own handler and ran its actions in transactions of their own.
-- **New Document is offered as what it is.** `create_document` on a template was declared as a query although it makes a document; it now says it changes something, with its result and what done means, so agents and the catalog show it as an action. Starting a document from a template locks that template for the length of one insert.
+- **Docs reaches Drive through the gate.** Templates find or make the person's space, read a source document and make the new document by four of Drive's declared operations (`list`, `create`, `read_document`, `create_document` on a Drive Space), called as Docs for the person in the template's own transaction: the install screen lists them as what Docs uses, an upgrade of Drive is checked against them, and a template refused after its source was read leaves nothing of that read. Two first documents of a new person at once make one space. `create_document` is declared as the action it is (it makes a document), with its result and what done means; starting a document from a template locks that template for the length of one insert.
+- **Keep on this device.** A document the person keeps opens without a connection from the copy on their device (up to 50), is refreshed at every visit, and merges with the server's text when the connection is back; what was typed offline is kept as unsaved changes always were. Docs' home lists what the device keeps. A document not kept says it needs a connection. Signing out forgets the kept documents and leaves unsaved text. Docs has its own worker for its home and kept documents' pages, and may be installed on a phone.
 
-No database or interface change.
+No database change.
 
 ## 0.9.0
 

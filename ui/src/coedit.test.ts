@@ -377,6 +377,13 @@ describe("documents kept on this device", () => {
     session?.destroy();
     vi.useRealTimers();
   });
+  /** Connects as the server would: ready, its step 1, its answer to the page's step 1. */
+  const connect = (ws: FakeSocket, srv: ReturnType<typeof server>) => {
+    ws.open();
+    ws.text(ready);
+    ws.binary(srv.step1());
+    for (const a of srv.take(ws.binaries())) ws.binary(a);
+  };
   const open = (device: DeviceStore | null) => {
     session = new CoeditSession(
       "ws://erp.test/ws/docs/drive/d1",
