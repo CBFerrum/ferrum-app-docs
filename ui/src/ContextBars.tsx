@@ -19,7 +19,7 @@ import { Drop, ColorButton } from "./Toolbar";
 import { Tip, Tool } from "./Tool";
 import { replaceImageWith } from "./upload";
 
-interface Place {
+export interface Place {
   top: number;
   inline: number;
   width: number;
@@ -28,7 +28,7 @@ interface Place {
 }
 
 /** Where a bar goes: just above `find`'s element (below it when the page's top is in the way), in the page's own coordinates. */
-function usePlace(editor: Editor, find: (e: Editor) => HTMLElement | null): Place | null {
+export function usePlace(editor: Editor, find: (e: Editor) => HTMLElement | null): Place | null {
   const [place, setPlace] = useState<Place | null>(null);
   useEffect(() => {
     const update = () => {
@@ -54,7 +54,7 @@ function usePlace(editor: Editor, find: (e: Editor) => HTMLElement | null): Plac
 }
 
 /** `beside`: the bar stands in the margin next to the thing, when the page has room for it, so it covers none of the text. */
-function Bar({ place, label, children, beside }: { place: Place; label: string; children: ReactNode; beside?: boolean }) {
+export function Bar({ place, label, children, beside }: { place: Place; label: string; children: ReactNode; beside?: boolean }) {
   const room = beside && place.host - (place.inline + place.width) >= 56;
   return (
     <div className={`doc-float${room ? " doc-float-beside" : place.host < 600 ? " scroll-cue" : ""}`} role="toolbar" aria-label={label} aria-orientation={room ? "vertical" : "horizontal"} style={room ? { insetBlockStart: Math.max(4, place.top), insetInlineStart: place.inline + place.width + 8 } : place.host < 600 ? { insetBlockStart: Math.max(4, place.top - 44), insetInlineStart: 4, insetInlineEnd: 4 } : { insetBlockStart: Math.max(4, place.top - 44), insetInlineStart: Math.max(0, place.inline) }}>

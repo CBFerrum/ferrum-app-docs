@@ -120,9 +120,29 @@ describe("named styles", () => {
 describe("text columns", () => {
   it("a_format_4_client_refuses_a_document_in_columns", () => {
     // What a format 4 client compares: a document in columns records a format above its own.
-    expect(FORMAT).toBe(5);
+    expect(FORMAT).toBeGreaterThanOrEqual(5);
     const doc = new Y.Doc();
     pageMap(doc).set("format", 5);
     expect(readFormat(doc)).toBeGreaterThan(4);
+  });
+});
+
+describe("equations", () => {
+  it("a_format_5_client_refuses_a_document_with_an_equation", () => {
+    // A format 5 client has no equation nodes in its schema, and the document records format 6: it refuses to draw it.
+    const old = getSchema(documentExtensions("f").filter((x) => !["mathInline", "mathBlock", "mathCommands"].includes(x.name)));
+    const doc = new Y.Doc();
+    const p = new Y.XmlElement("paragraph");
+    const eq = new Y.XmlElement("mathInline");
+    eq.setAttribute("tex", "x^2");
+    p.insert(0, [eq]);
+    doc.getXmlFragment("default").insert(0, [p]);
+    stamp(doc, 6);
+    expect(readFormat(doc)).toBe(6);
+    const refused = checkFormat(doc, old);
+    expect(refused).toMatchObject({ ok: false, why: "unknown-content" });
+    if (!refused.ok) expect(refused.unknown).toContain("node mathInline");
+    expect(FORMAT).toBe(6);
+    expect(checkFormat(doc, schema).ok, "this client knows format 6").toBe(true);
   });
 });

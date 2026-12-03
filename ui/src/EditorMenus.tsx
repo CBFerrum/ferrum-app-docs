@@ -7,7 +7,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { type Editor, useEditorState } from "@tiptap/react";
-import { AtSign, Calendar, FileText, Footprints, Heading1, Heading2, Heading3, Info, ImagePlus, Lightbulb, List, ListChecks, ListOrdered, Minus, OctagonAlert, Pilcrow, Quote, SquareCode, Table, TableOfContents, TriangleAlert, type LucideIcon } from "lucide-react";
+import { AtSign, Calendar, FileText, Footprints, Heading1, Heading2, Heading3, Info, ImagePlus, Lightbulb, List, ListChecks, ListOrdered, Minus, OctagonAlert, Pilcrow, Quote, Sigma, SquareCode, Table, TableOfContents, TriangleAlert, type LucideIcon } from "lucide-react";
 import { type CSSProperties, type MutableRefObject, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { api, errorMessage, initials, t, isolate } from "@ferrum/client";
 import { toast, useDebounced } from "@ferrum/kit";
@@ -49,6 +49,8 @@ const ICONS: Record<BlockId, LucideIcon> = {
   contents: TableOfContents,
   footnote: Footprints,
   date: Calendar,
+  math: Sigma,
+  mathblock: Sigma,
   mention: AtSign,
 };
 
@@ -96,6 +98,10 @@ export function runBlock(editor: Editor, id: BlockId, range: { from: number; to:
       return pickImages();
     case "date":
       return chain().insertDate().run();
+    case "math":
+      return chain().insertMath(false).run();
+    case "mathblock":
+      return chain().insertMath(true).run();
     case "mention":
       // The @ it types opens the menu of people and records.
       return chain().insertContent("@").run();

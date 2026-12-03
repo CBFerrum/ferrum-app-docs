@@ -25,6 +25,8 @@ export type BlockId =
   | "footnote"
   | "image"
   | "date"
+  | "math"
+  | "mathblock"
   | "mention";
 
 export interface Block {
@@ -60,6 +62,8 @@ export const BLOCKS: Block[] = [
   { id: "contents", get title() { return t("Table of contents"); }, get hint() { return t("List the headings, with links"); }, group: "Insert", keywords: ["toc", "outline", "index"] },
   { id: "footnote", get title() { return t("Footnote"); }, get hint() { return t("A numbered note at the end"); }, group: "Insert", keywords: ["note", "reference", "citation", "endnote"] },
   { id: "date", get title() { return t("Today's date"); }, get hint() { return t("Put today's date in the text"); }, group: "Insert", keywords: ["day", "time", "calendar", "now"] },
+  { id: "math", get title() { return t("Equation"); }, get hint() { return t("A formula in the text, written in LaTeX"); }, group: "Insert", keywords: ["math", "formula", "latex", "tex", "maths", "symbol"] },
+  { id: "mathblock", get title() { return t("Equation on its own line"); }, get hint() { return t("A formula on a line of its own, written in LaTeX"); }, group: "Insert", keywords: ["math", "formula", "latex", "tex", "display", "maths"] },
   { id: "mention", get title() { return t("Mention"); }, get hint() { return t("Name a person or a record"); }, group: "Insert", keywords: ["person", "people", "at", "link", "record", "tag"] },
 ];
 

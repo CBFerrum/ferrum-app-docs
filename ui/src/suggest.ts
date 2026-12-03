@@ -67,6 +67,8 @@ const REFUSED: Record<string, Refusal> = {
   image: "image",
   mention: "block",
   dateChip: "block",
+  mathInline: "block",
+  mathBlock: "block",
   footnoteRef: "block",
   footnote: "block",
   pageBreak: "block",

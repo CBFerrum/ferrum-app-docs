@@ -26,6 +26,12 @@ describe("the slash menu's blocks", () => {
     expect(ids("call")).toEqual(["note", "tip", "warning", "alert"]);
   });
 
+  it("finds the two equations by what people call them", () => {
+    expect(ids("equation")).toEqual(["math", "mathblock"]);
+    expect(ids("latex")).toEqual(["math", "mathblock"]);
+    expect(ids("formula")).toEqual(["math", "mathblock"]);
+  });
+
   it("offers nothing for words that match nothing", () => {
     expect(ids("zzzz")).toEqual([]);
   });

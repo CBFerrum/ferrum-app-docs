@@ -1916,6 +1916,47 @@ input.doc-title:focus {
 .doc-body .doc-date.ProseMirror-selectednode {
   box-shadow: var(--focus-ring);
 }
+/* An equation: temml's MathML, laid out by the browser (no fonts or stylesheet of its own). Inline in the line, or centred on a line of
+   its own; selected, a ring; one that cannot be drawn shows its source in code, tinted as an error. */
+.doc-body .doc-math {
+  padding: 0 0.15em;
+  border-radius: 4px;
+}
+.doc-body .doc-math-block {
+  margin-block: 0.75em;
+  text-align: center;
+  overflow-x: auto;
+}
+.doc-body .doc-math.ProseMirror-selectednode,
+.doc-body .doc-math-block.ProseMirror-selectednode {
+  box-shadow: var(--focus-ring);
+}
+.doc-body .doc-math-error {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
+}
+.doc-body .doc-math-error code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.doc-math-field {
+  min-inline-size: 16rem;
+  font-family: var(--mono);
+  direction: ltr;
+}
+.doc-math-preview {
+  display: inline-block;
+  min-inline-size: 3rem;
+  max-inline-size: 20rem;
+  padding: 0 0.5em;
+  overflow-x: auto;
+}
+.doc-math-why {
+  max-inline-size: 18rem;
+  font-size: var(--text-sm);
+}
 /* Table cells set to sit their content in the middle or at the bottom, and a table drawn without borders. */
 .doc-body td[data-valign="middle"],
 .doc-body th[data-valign="middle"] {

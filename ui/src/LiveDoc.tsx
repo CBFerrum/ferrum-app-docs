@@ -25,6 +25,7 @@ import { Find } from "./find";
 import { FindBar } from "./FindBar";
 import { IMAGE_TYPES, imageFiles } from "./image";
 import { ContentsBar, DateBar, ImageBar, TableBar } from "./ContextBars";
+import { MathBar } from "./MathBar";
 import { remember, remembered } from "./local";
 import { ColumnResize } from "./format";
 import { PasteTidy, hasForeignImages, hasWords, localizeImages } from "./paste";
@@ -670,6 +671,8 @@ function LiveDoc({ file, session, info }: { file: string; session: CoeditSession
                     <MenuItem onSelect={item(() => run().insertContents().run())}>{t("Table of contents")}</MenuItem>
                     <MenuItem onSelect={item(() => insertFootnoteAndJump(editor))}>{t("Footnote")}</MenuItem>
                     <MenuItem onSelect={item(() => run().insertDate().run())}>{t("Date")}</MenuItem>
+                    <MenuItem onSelect={item(() => run().insertMath(false).run())}>{t("Equation")}</MenuItem>
+                    <MenuItem onSelect={item(() => run().insertMath(true).run())}>{t("Equation on its own line")}</MenuItem>
                     {/* The @ it types opens the menu of people (a person chip is a mention). */}
                     <MenuItem onSelect={item(() => run().insertContent("@").run())}>{t("Person")}</MenuItem>
                     <MenuItem onSelect={item(() => run().setHorizontalRule().run())}>{t("Divider")}</MenuItem>
@@ -775,6 +778,7 @@ function LiveDoc({ file, session, info }: { file: string; session: CoeditSession
               <TableBar editor={editor} />
               <ImageBar editor={editor} file={file} />
               <DateBar editor={editor} />
+              <MathBar editor={editor} />
               <ContentsBar editor={editor} />
             </>
           )}

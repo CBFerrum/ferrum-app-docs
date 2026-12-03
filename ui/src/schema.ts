@@ -11,6 +11,7 @@ import { Callouts } from "./callout";
 import { DateChip } from "./chips";
 import { formattingExtensions } from "./format";
 import { DocImage } from "./image";
+import { MathNodes } from "./math";
 import { Mention } from "./mention";
 import { DocWithNotes, pagesExtensions } from "./pages";
 import { Deletion, FormatChange, Insertion, SuggestionAttrs } from "./suggest";
@@ -36,5 +37,6 @@ export function documentExtensions(file: string): AnyExtension[] {
     Callouts,
     Mention,
     DateChip,
+    ...MathNodes,
   ];
 }

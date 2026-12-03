@@ -25,6 +25,7 @@ import { type Range, compare } from "./compare";
 import { type ItemInfo, allows, docTitle } from "./livedocs";
 import { documentExtensions } from "./schema";
 import { type DocStyle, readStyles, useDocStyles } from "./styles";
+import { mathNodeViews } from "./math";
 import { viewPlugins } from "./pages";
 import { type Version, type Which, chosen, fileSize, parseAgainst, restoreRequest, sideName, sides, summary } from "./versions";
 import { LoadFailed } from "./states";
@@ -73,7 +74,7 @@ function Page({ doc, styles, marks, kind, at, label }: { doc: PMNode; styles: Do
       doc,
       marks.filter((r) => r.to > r.from).map((r) => Decoration.inline(r.from, r.to, { class: `doc-diff doc-diff-${kind}` })),
     );
-    const v = new EditorView(el, { state: EditorState.create({ doc, plugins: viewPlugins() }), editable: () => false, attributes: { class: "doc-body" }, decorations: () => decorations });
+    const v = new EditorView(el, { state: EditorState.create({ doc, plugins: viewPlugins() }), editable: () => false, nodeViews: mathNodeViews, attributes: { class: "doc-body" }, decorations: () => decorations });
     view.current = v;
     return () => {
       v.destroy();

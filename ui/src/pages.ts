@@ -10,7 +10,7 @@
 import { type CommandProps, type Editor, Extension, Node, mergeAttributes } from "@tiptap/core";
 import { Document } from "@tiptap/extension-document";
 import { Fragment, type Node as PMNode } from "@tiptap/pm/model";
-import { Plugin, PluginKey, TextSelection, type Transaction, type EditorState } from "@tiptap/pm/state";
+import { NodeSelection, Plugin, PluginKey, TextSelection, type Transaction, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 import { ySyncPluginKey } from "@tiptap/y-tiptap";
 import { t } from "@ferrum/client";
@@ -43,8 +43,9 @@ declare module "@tiptap/core" {
   }
 }
 
-/** Puts a block that is only layout (`name`: a page break or a column break) between the document's own blocks, at the caret. */
-function insertBreak(name: string, { tr, dispatch, state, editor }: CommandProps): boolean {
+/** Puts a block atom (`name`: a page break, a column break or an equation, with its `attrs`) between the document's own blocks, at the
+ *  caret. The caret goes to the text after it, or, with `select`, the block itself is selected. */
+export function insertBreak(name: string, { tr, dispatch, state, editor }: CommandProps, attrs?: Record<string, unknown>, select = false): boolean {
   if (dispatch && suggestingRefuses(editor)) return false;
   const type = state.schema.nodes[name]!;
   // Not in a footnote: the notes are the end of the document, nothing goes after them.
@@ -57,11 +58,11 @@ function insertBreak(name: string, { tr, dispatch, state, editor }: CommandProps
     tr.split(at.pos, 1, at.parentOffset === at.parent.content.size ? [{ type: state.schema.nodes.paragraph! }] : undefined);
     pos = at.pos + 1;
   } else pos = at.depth >= 1 ? at.after(1) : at.pos;
-  tr.insert(pos, type.create());
+  tr.insert(pos, type.create(attrs));
   // The caret goes to the text after the break (a new paragraph when nothing follows).
   const after = pos + 1;
   if (!tr.doc.resolve(after).nodeAfter?.isTextblock) tr.insert(after, state.schema.nodes.paragraph!.create());
-  tr.setSelection(TextSelection.near(tr.doc.resolve(after + 1)));
+  tr.setSelection(select ? NodeSelection.create(tr.doc, pos) : TextSelection.near(tr.doc.resolve(after + 1)));
   if (dispatch) dispatch(tr.scrollIntoView());
   return true;
 }
