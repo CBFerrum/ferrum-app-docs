@@ -7,7 +7,7 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-0.10.1-2f5bea?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.11.0-2f5bea?style=flat-square)](CHANGELOG.md)
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-blue?style=flat-square)](LICENSE)
 [![Ferrum platform](https://img.shields.io/badge/runs%20on-Ferrum-2f5bea?style=flat-square)](https://github.com/CBFerrum/Ferrum)
 [![CI](https://github.com/CBFerrum/ferrum-app-docs/actions/workflows/ci.yml/badge.svg)](https://github.com/CBFerrum/ferrum-app-docs/actions/workflows/ci.yml)
@@ -38,10 +38,10 @@ Ferrum Docs is for teams that want what Google Docs or Word on the web give them
 
 | | |
 |---|---|
-| 📦 **Version** | 0.10.1 |
+| 📦 **Version** | 0.11.0 |
 | 🖥️ **Kind** | Its own interface at `/docs/`, with the editor at `/docs/d/{file}` |
 | ➕ **What it adds** | 1 entity (Document Template), 2 roles, 6 starting templates, 1 launcher app, a Create menu entry, an assistant that knows its pages |
-| 🧱 **Depends on** | Drive `>=0.20.1`. Docs is in Drive's Workspace family and installs with it |
+| 🧱 **Depends on** | Drive `>=0.27.0`. Docs is in Drive's Workspace family and installs with it |
 | 🤝 **Works with** | Drive (sharing, versions, trash, search), Sheets, Slides and PDF in the same family, any app that uses Drive's pick and share intents |
 | 🌍 **Languages** | English, Arabic, Hindi |
 | 🧪 **Tests** | 3 Rust test functions and 192 interface tests, counted from the source |
@@ -172,6 +172,9 @@ Ferrum Docs is for teams that want what Google Docs or Word on the web give them
 - **Breaks, headers and footers.** Page breaks (Ctrl or ⌘ Enter), a header and a footer with page number, page count, date and title, and a different first page.
 - **Contents and footnotes.** An inserted table of contents built from the headings, and footnotes that renumber as people edit. A contents button also shows the headings beside the page, marks the one in view and jumps to one.
 - **Print.** File > Print prints everything, including headers, footers and breaks.
+- **Text columns.** Two or three columns for the whole document, with the space between them and a column break; the sheet shows one column's width with column and page rules, print flows the columns, and a Word file's equal columns are kept.
+- **Named styles.** Make a style from a paragraph, apply it, update it to match, rename or delete it; changing a style restyles every paragraph that names it. Direct formatting still wins.
+- **Equations.** In a line or on a line of their own, written as LaTeX with a preview while typing and drawn as mathematics; selected, a bar changes the source. Word's own equations are not converted on import.
 - **Word and character counts**, also for a selection.
 
 ### 💬 Comments, suggestions and history
@@ -296,17 +299,17 @@ Docs is compared with Google Docs, Word in Microsoft 365, Notion and ONLYOFFICE 
 | Comments with threads, replies and resolve | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Suggesting mode, accept and reject | ✅ ¹ | ✅ | ✅ | ❌ | ✅ |
 | Version history with compare | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Restore a version in place | 🟡 ² | ✅ | ✅ | ✅ | ✅ |
+| Restore a version in place | ✅ ² | ✅ | ✅ | ✅ | ✅ |
 | Fonts, sizes, colours, highlight | ✅ | ✅ | ✅ | 🟡 | ✅ |
 | Headings 1 to 6, Title, Subtitle | ✅ | ✅ | ✅ | 🟡 | ✅ |
-| Custom named styles | ❌ | ✅ | ✅ | ❌ | ✅ |
+| Custom named styles | ✅ | ✅ | ✅ | ❌ | ✅ |
 | Tables with merged cells, widths and shading | ✅ | ✅ | ✅ | 🟡 | ✅ |
 | Pictures with wrap, caption and alt text | ✅ | ✅ | ✅ | 🟡 | ✅ |
 | Page size, margins, headers, footers, page numbers | ✅ | ✅ | ✅ | ❌ | ✅ |
 | True pages shown while editing | 🟡 ³ | ✅ | ✅ | ➖ | ✅ |
 | Table of contents and footnotes | ✅ | ✅ | ✅ | 🟡 | ✅ |
-| Columns | ❌ | ✅ | ✅ | ✅ | ✅ |
-| Equations | ❌ | ✅ | ✅ | ✅ | ✅ |
+| Columns | ✅ ⁷ | ✅ | ✅ | ✅ | ✅ |
+| Equations | ✅ ⁸ | ✅ | ✅ | ✅ | ✅ |
 | Slash menu for blocks | ✅ | 🟡 | 🟡 | ✅ | ❌ |
 | Mentions of people and records | ✅ | ✅ | ✅ | ✅ | 🟡 |
 | Find and replace | ✅ | ✅ | ✅ | 🟡 | ✅ |
@@ -325,11 +328,13 @@ Docs is compared with Google Docs, Word in Microsoft 365, Notion and ONLYOFFICE 
 | No per-user licence fee | ✅ | ❌ | ❌ | ❌ | 🟡 |
 
 ¹ Suggestions cover text and most formatting; tables, pictures, wrapping in or out of a list, mentions, page breaks, contents and footnotes cannot be proposed and are refused with a reason. Overlapping format suggestions by two people merge into the latest person's.
-² Drive can name and keep a version and restore or download any; for a live document, restore makes a copy beside it.
+² Drive restores a version in place for everyone who has the document open (what it said before stays as a version), and refuses if someone typed since you looked; "Restore as a copy" is beside it.
 ³ The sheet is drawn at the paper's width with page-break marks that are measured; they can sit a row off the real break inside a table.
 ⁴ A Word file opens as a new live document beside the original, with most formatting kept and a list of what was not; the original is left as it is. Editing a `.docx` in place is done by the office editors in Drive, not by Docs.
 ⁵ Provided by Drive.
 ⁶ Changes typed offline are kept and sent later; opening a document offline is not built.
+⁷ Two or three columns for the whole document, with a column break; not for part of it, and Word files with more columns, unequal ones or columns in part of the document are still counted as lost.
+⁸ Written as LaTeX; Word's own equations are not converted on import; downloads carry equations once the platform has format 6 (until then a download says it could not carry them).
 
 ### 🏆 Where Docs stands out
 
@@ -343,7 +348,7 @@ Docs is compared with Google Docs, Word in Microsoft 365, Notion and ONLYOFFICE 
 
 - 📱 Native mobile apps and full offline use.
 - 🧠 Writing help from AI inside the editor.
-- 📐 Columns, equations, custom named styles and true pagination while you edit.
+- 📐 True pagination while you edit, and columns for part of a document.
 - 📚 More import and export formats (`.odt`, `.rtf`, `.doc` and others).
 - ♿ A completed screen-reader audit.
 
@@ -369,8 +374,6 @@ Docs is compared with Google Docs, Word in Microsoft 365, Notion and ONLYOFFICE 
 - [ ] Suggest changes to tables, pictures, checklists and a list's nesting.
 - [ ] Merge overlapping format suggestions from two people instead of keeping the latest.
 - [ ] True pagination while editing.
-- [ ] Columns and equations.
-- [ ] Named styles beyond headings.
 
 **Files**
 - [ ] Open a document offline.
@@ -387,7 +390,6 @@ Docs is compared with Google Docs, Word in Microsoft 365, Notion and ONLYOFFICE 
 - [ ] Word line spacing, cell padding and header-row shading that match the editor in exports, so page counts agree.
 - [ ] Find with regular expressions.
 - [ ] Smart chips for files, status and places beside the date chip.
-- [ ] Restore a version in place for live documents.
 - [ ] AI writing help inside the editor.
 - [ ] Native mobile apps.
 
@@ -470,7 +472,7 @@ Issues and pull requests are welcome at [github.com/CBFerrum/ferrum-app-docs](ht
 
 ## 📄 License
 
-[AGPL-3.0-only](LICENSE), like the platform.
+[AGPL-3.0-only](LICENSE), like the platform. The interface draws equations with [temml](https://temml.org) (MIT), which the frontend kit carries.
 
 <div align="center">
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0
+
+Needs Drive 0.27.0 or later ("Restore this version" asks Drive's `restore_version` for `in_place` and says what the person last saw). Documents with named styles, columns or equations are stored as formats 4, 5 and 6; a download of such a document carries them once the platform's exporters know those formats, and says what it could not carry until then. `ui/dist` rebuilt with Ferrum-Frontend `c3ca74e` or later.
+
+- **Restore this version.** The history page puts a version back in place, for everyone who has the document open; what it said before stays as a version. Drive refuses when someone has typed since the person looked, and the page asks for the list again. "Restore as a copy" stays beside it.
+- **Named styles** (stored format 4). Make a style from the paragraph the cursor is in, apply it, update it to match, rename and delete it from the paragraph style menu; changing a style restyles every paragraph that names it, and each version in the history draws with its own styles. Direct formatting still wins. At most 50 styles; the built-in styles are not redefined. A format 3 client refuses such a document.
+- **Text columns** (stored format 5). Page setup sets two or three columns for the whole document, with the space between them, and a column break; the editing surface shows the text one column wide with column and page rules, the page count and rules follow the columns, print flows them, and a Word file's equal columns are kept (more than three, of different widths or in part of the document are still counted as lost). A format 4 client refuses such a document.
+- **Equations** (stored format 6). Insert an equation in a line of text or on a line of its own from the Insert menu or `/`, write it as LaTeX and see it drawn as mathematics while typing; change it later from the bar over it. The source is stored (1 to 2,000 characters), so search, copy as text and agents read it as `$...$`; links, pictures and runaway macros in a source are errors, never drawn. Word's own equations are not converted on import. A format 5 client refuses such a document.
+
+No database change.
+
 ## 0.10.1
 
 The app now says what an agent's calls are (AG-4). Templates are plain records: nothing leaves, no money moves, nothing is destroyed and nothing is reserved for a person. New Document from a template changes records only. Package 0.1.2. No code or database change.
