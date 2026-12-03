@@ -46,9 +46,11 @@ export function sides(versions: Version[], v: number, against: Against): { older
   return { older: before ?? "start", newer: v };
 }
 
-/** Drive's request to make the document read as `version`, for everyone who has it open. */
-export function restoreRequest(space: string, file: string, version: number): { path: string; body: { file: string; version: number; in_place: true } } {
-  return { path: `/api/v1/DriveSpace/${space}/actions/restore_version`, body: { file, version, in_place: true } };
+/** Drive's request to make the document read as `version`, for everyone who has it open. `seen` is the last change of
+ *  the document the person was shown (`list_versions` answers it as `live_seen`, 0 for a document nobody opened live):
+ *  Drive refuses when someone has typed since. */
+export function restoreRequest(space: string, file: string, version: number, seen: number): { path: string; body: { file: string; version: number; in_place: true; seen: number } } {
+  return { path: `/api/v1/DriveSpace/${space}/actions/restore_version`, body: { file, version, in_place: true, seen } };
 }
 
 /** What a side is called above its page. */

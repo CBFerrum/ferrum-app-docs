@@ -42,8 +42,11 @@ describe("which versions are compared", () => {
 
 describe("restoring a version in place", () => {
   it("restore_in_place_asks_drive_for_in_place", () => {
-    const { path, body } = restoreRequest("sp", "f1", 4);
+    const { path, body } = restoreRequest("sp", "f1", 4, 0);
     expect(path.endsWith("/DriveSpace/sp/actions/restore_version")).toBe(true);
-    expect(body).toEqual({ file: "f1", version: 4, in_place: true });
+    expect(body).toMatchObject({ file: "f1", version: 4, in_place: true });
+  });
+  it("the_restore_request_carries_what_was_seen", () => {
+    expect(restoreRequest("s", "f", 3, 41)).toEqual({ path: "/api/v1/DriveSpace/s/actions/restore_version", body: { file: "f", version: 3, in_place: true, seen: 41 } });
   });
 });

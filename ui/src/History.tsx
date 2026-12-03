@@ -117,14 +117,14 @@ export function HistoryPage() {
   });
   const list = useQuery({
     queryKey: ["docs", "versions", file],
-    queryFn: ({ signal }) => api.get<{ versions: Version[] }>("/api/app/drive/list_versions", { file }, signal).then((r) => r.versions),
+    queryFn: ({ signal }) => api.get<{ versions: Version[]; live_seen: number | null }>("/api/app/drive/list_versions", { file }, signal),
     // Versions are written while people edit: coming back shows the newest.
     staleTime: 0,
   });
   const title = info.data ? docTitle(info.data.name) : "";
   useShellTitle(title ? t("Version history: {title}", { title }) : t("Version history"));
 
-  const versions = list.data ?? [];
+  const versions = list.data?.versions ?? [];
   const version = chosen(versions, params.get("v"));
   const against = parseAgainst(params.get("with"));
   const pair = version ? sides(versions, version.version, against) : null;
@@ -178,12 +178,12 @@ export function HistoryPage() {
     }
   };
   const restoreHere = async () => {
-    if (!version || !space.data) return;
+    if (!version || !space.data || !list.data) return;
     const n = version.version;
     if (!(await confirmDialog({ title: t("Restore version {version}?", { version: n }), message: t("The document will read as it did in this version, for everyone who has it open. What it says now is kept as a version."), confirmLabel: t("Restore") }))) return;
     setRestoring("place");
     try {
-      const { path, body } = restoreRequest(space.data.id, file, n);
+      const { path, body } = restoreRequest(space.data.id, file, n, list.data.live_seen ?? 0);
       const done = await api.post<{ unchanged?: boolean }>(path, body);
       if (done.unchanged) {
         toast(t("The document already reads as version {version}", { version: n }));
@@ -196,6 +196,8 @@ export function HistoryPage() {
       navigate(`/d/${file}`, { state: { from: "docs" } });
     } catch (e) {
       toast(errorMessage(e), "error");
+      // A refusal because someone typed since means the list is stale: the next press carries the new `live_seen`.
+      void qc.invalidateQueries({ queryKey: ["docs", "versions", file] });
     } finally {
       setRestoring(null);
     }
@@ -307,7 +309,8 @@ export function HistoryPage() {
               <Button
                 size="sm"
                 variant="primary"
-                disabled={!canRestore || !!version?.current || restoring !== null}
+                // Not before the list is in: it says what the person last saw (`live_seen`).
+                disabled={!canRestore || !list.data || !!version?.current || restoring !== null}
                 aria-busy={restoring === "place"}
                 title={!canRestore ? t("Restoring needs permission to edit the document") : version?.current ? t("The document already reads as this version") : undefined}
                 onClick={() => void restoreHere()}
