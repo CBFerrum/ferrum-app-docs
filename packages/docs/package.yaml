@@ -1,5 +1,5 @@
 package: docs
-version: 0.1.1
+version: 0.1.2
 label: Docs
 description: Documents people write together - a home for them, templates to start from, search by what they say, and AI agents that draft and add to them. The documents are Drive's (edited live, shared and versioned there).
 depends: [core, drive]
